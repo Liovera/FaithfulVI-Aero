@@ -1,8 +1,10 @@
-# FaithfulVI
+# FaithfulVI Aero
 
-**A tidy PC launcher companion for Grand Theft Auto VI running through [VODKA](https://github.com/skuza-oss/vodka).**
+**The Windows 7 Aero edition of [FaithfulVI](https://github.com/Liovera/FaithfulVI): a tidy PC launcher companion for Grand Theft Auto VI running through [VODKA](https://github.com/skuza-oss/vodka).**
 
 FaithfulVI makes the game feel like a proper PC game: it opens VODKA for you, gives the game window its real name and logo, shows *Grand Theft Auto VI* as your Discord activity, and keeps VODKA out of the way in the system tray while you play.
+
+FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look that you can switch on and off in the setup and in the settings flyout: a glass frame with a sky-blue title bar, a white content panel, glossy buttons and classic checkboxes. Switch it off for the Fluent look.
 
 > [!IMPORTANT]
 > **This repository contains no game files.** No executables, assets or data from Grand Theft Auto VI are included, distributed or downloaded by FaithfulVI.
@@ -23,19 +25,21 @@ FaithfulVI makes the game feel like a proper PC game: it opens VODKA for you, gi
 - **System tray.** While you play, VODKA hides in the tray behind a *Grand Theft Auto VI* icon:
   - **Left click:** settings flyout, at the bottom right like Windows' own flyouts.
   - **Right click:** show or hide VODKA, stop the game, exit the game and VODKA, settings.
-- **Settings flyout.** Discord activity on or off, and hide VODKA while playing. Changes apply instantly.
-- **Updates.** When you start the game, FaithfulVI checks this repository for a newer release and offers to install it. Choosing No skips that version.
+- **Settings flyout.** Discord activity on or off, hide VODKA while playing, and the Aero theme. Changes apply instantly.
+- **Updates.** When you start the game, FaithfulVI checks this repository for a newer release of FaithfulVI Aero and offers to install it. Choosing No skips that version.
 - **English and Turkish**, following your Windows display language.
 - **Clean install and uninstall.** It installs per user with no admin rights, and removes itself completely from *Apps & features* (listed as *Grand Theft Auto VI*).
 
 ## Install
 
 1. Set up the game in VODKA first, and make sure it starts from VODKA.
-2. Download **FaithfulVI Setup** from [Releases](../../releases/latest).
+2. Download **FaithfulVI Aero Setup** from [Releases](../../releases/latest).
 3. Run it. It finds your game folder and VODKA launcher from VODKA's settings, or you can browse for them.
 4. Play from the **Grand Theft Auto VI** shortcut.
 
-**Requirements:** Windows 10 1803 or newer (Windows 11 for the Mica effect), and VODKA.
+**Requirements:** Windows 10 1803 or newer (Windows 11 for the Mica and glass effects), and VODKA.
+
+Installing FaithfulVI Aero replaces FaithfulVI if it is installed, and the other way round; your settings are kept.
 
 ## Uninstall
 
@@ -47,7 +51,7 @@ In *Settings → Apps → Installed apps*, select **Grand Theft Auto VI** and ch
 |---|---|
 | `PlayGTAVI.exe` | Starts VODKA, watches for the game, and runs the tray icon, the settings flyout, Discord presence and the update check. |
 | `faithfulvi_title.dll` | A VODKA mod. It subclasses the game window inside VODKA so title changes become *Grand Theft Auto VI*, and sets the logo. VODKA 0.7.0+ loads mods only from the `mods` folder beside `vodka.exe`, so PlayGTAVI keeps a copy there. If you disable it on VODKA's *Mods* page, it stays disabled. |
-| `FaithfulVI Setup.exe` | Installs the above into the game folder, creates the shortcuts and registers the uninstaller. |
+| `FaithfulVI Aero Setup.exe` | Installs the above into the game folder, creates the shortcuts and registers the uninstaller. |
 
 Discord presence talks to Discord's local IPC pipe directly, so no SDK is needed. Settings live in `%APPDATA%\FaithfulVI\settings.json`.
 
@@ -61,13 +65,13 @@ You need:
 .\build.ps1
 ```
 
-The setup is written to `dist\FaithfulVI Setup <version>.exe`, with PlayGTAVI and the mod built into it. The UI is [Slint](https://slint.dev).
+The setup is written to `dist\FaithfulVI Aero Setup <version>.exe`, with PlayGTAVI and the mod built into it. The UI is [Slint](https://slint.dev).
 
 | Folder | Contents |
 |---|---|
 | `play` | PlayGTAVI.exe: launcher, tray, flyout, Discord, updates |
 | `title_mod` | the VODKA title and logo mod |
 | `installer` | setup and uninstaller |
-| `common` | shared settings, VODKA config reading and window backdrops |
+| `common` | shared settings, VODKA config reading, window backdrops and the Aero theme widgets (`common/ui/theme.slint`) |
 | `assets` | icons |
 | `legacy-1.0.2` | the original C#, C and PowerShell version, for reference |

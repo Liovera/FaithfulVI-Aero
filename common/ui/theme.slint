@@ -1,0 +1,143 @@
+// Widgets that follow the launcher's theme: Fluent (Slint's fluent style) or Windows 7 Aero (drawn here).
+// Aero values follow Windows 7's Aero theme: glossy two-tone buttons, blue hover, 13 px checkboxes, Segoe UI 9 pt.
+import { Button, CheckBox, Switch, Palette } from "std-widgets.slint";
+
+export global Aero {
+    out property <brush> text: #000000;
+    out property <brush> text2: #5a5a5a;
+    out property <brush> instruction: #003399;  // Windows 7 "main instruction" blue
+    out property <length> font-size: 12px;      // Segoe UI 9 pt
+}
+
+// Sky-blue glass tint over the blurred backdrop (opaque when there's no backdrop)
+export component AeroGlass inherits Rectangle {
+    in property <bool> backdrop;
+    background: backdrop ? @linear-gradient(180deg, #d4e6f8b8 0%, #a9c8e8a0 55%, #8fb5dca8 100%)
+                         : @linear-gradient(180deg, #d9e8f7 0%, #b9d3ee 55%, #a3c4e6 100%);
+}
+
+// White content area with Windows 7's soft blue-grey edge
+export component AeroPanel inherits Rectangle {
+    background: #ffffff;
+    border-color: #8ea6c1;
+    border-width: 1px;
+    border-radius: 4px;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000030;
+}
+
+component AeroButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> primary;   // default button: blue outline
+    in property <bool> enabled: true;
+    callback clicked();
+    min-width: 75px;
+    height: 23px;
+    horizontal-stretch: 0;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: !enabled ? #adb2b5 : touch.pressed ? #2c628b : touch.has-hover ? #3c7fb1 : primary ? #3399ff : #707070;
+    background: !enabled ? #f4f4f4
+        : touch.pressed ? @linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%)
+        : touch.has-hover ? @linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 50%, #a7d9f5 100%)
+        : @linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 50%, #cfcfcf 100%);
+    // inner white highlight
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px; border-width: 1px;
+                border-color: !enabled || touch.pressed ? transparent : primary && !touch.has-hover ? #bfe3ff : #fcfcfc; }
+    HorizontalLayout {
+        padding-left: 12px; padding-right: 12px;
+        Text { text: root.text; color: enabled ? #000000 : #838383; font-size: Aero.font-size; horizontal-alignment: center; vertical-alignment: center; }
+    }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// The whole row (box and label) is the click target, like a Windows 7 checkbox
+component AeroCheck inherits TouchArea {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled();
+    accessible-role: checkbox;
+    accessible-checked: checked;
+    accessible-label: text;
+    clicked => { root.checked = !root.checked; root.toggled(); }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 13px; height: 13px;
+                border-width: 1px;
+                border-color: root.has-hover ? #3c7fb1 : #8e8f8f;
+                background: #f4f4f4;
+                Rectangle {
+                    x: 2px; y: 2px; width: 9px; height: 9px;
+                    background: root.pressed ? @linear-gradient(135deg, #b9e0f6 0%, #f2f9fd 100%)
+                        : root.has-hover ? @linear-gradient(135deg, #cfeaf9 0%, #f4fbfe 100%)
+                        : @linear-gradient(135deg, #cbcfd5 0%, #f6f6f6 100%);
+                }
+                // Windows 7's dark blue tick, drawn to the box so it sits centred at any scale
+                if root.checked: Path {
+                    x: 0; y: 0; width: 13px; height: 13px;
+                    viewbox-width: 13; viewbox-height: 13;
+                    commands: "M 3 6.5 L 5.5 9 L 10 3.5";
+                    stroke: #21409a;
+                    stroke-width: 1.8px;
+                    fill: transparent;
+                }
+            }
+        }
+        if root.text != "": Text { text: root.text; font-size: Aero.font-size; color: Aero.text; vertical-alignment: center; wrap: word-wrap; }
+    }
+}
+export component TButton inherits VerticalLayout {
+    alignment: center;  // Aero buttons keep Windows 7's 23 px height inside taller rows
+    horizontal-stretch: 0;
+    in property <bool> aero;
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    if aero: AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
+    if !aero: Button { text: root.text; primary: root.primary; enabled: root.enabled; min-width: 110px; clicked => { root.clicked(); } }
+}
+
+export component TCheck inherits HorizontalLayout {
+    in property <bool> aero;
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled();
+    if aero: AeroCheck { text: root.text; checked <=> root.checked; toggled => { root.toggled(); } }
+    if !aero: CheckBox { text: root.text; checked <=> root.checked; toggled => { root.toggled(); } }
+}
+
+// A setting row: Fluent card with a switch on the right, or an Aero checkbox with its caption below
+export component TToggle inherits Rectangle {
+    in property <bool> aero;
+    in property <bool> dark;
+    in property <string> label;
+    in property <string> caption;
+    in-out property <bool> checked;
+    callback toggled();
+    background: aero ? transparent : dark ? #ffffff0d : #ffffffb3;
+    border-color: aero ? transparent : dark ? #ffffff18 : #00000014;
+    border-width: 1px;
+    border-radius: 6px;
+    // One unconditional layout, so the row can size itself around whichever look is shown
+    VerticalLayout {
+    if aero: VerticalLayout {
+        padding-top: 4px; padding-bottom: 4px; spacing: 1px;
+        AeroCheck { text: root.label; checked <=> root.checked; toggled => { root.toggled(); } }
+        HorizontalLayout { padding-left: 19px; Text { text: root.caption; font-size: Aero.font-size; color: Aero.text2; wrap: word-wrap; } }
+    }
+    if !aero: HorizontalLayout {
+        padding-left: 14px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px; spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            Text { text: root.label; font-size: 14px; color: Palette.foreground; wrap: word-wrap; }
+            Text { text: root.caption; font-size: 12px; color: Palette.foreground.with-alpha(0.72); wrap: word-wrap; }
+        }
+        Switch { checked <=> root.checked; toggled => { root.toggled(); } }
+    }
+    }
+}

@@ -189,10 +189,13 @@ fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex
     f.set_t_discord2(t("Show Grand Theft Auto VI on your Discord profile", "Discord profilinde Grand Theft Auto VI'yı göster").into());
     f.set_t_tray(t("Hide VODKA while playing", "Oynarken VODKA'yı gizle").into());
     f.set_t_tray2(t("Keep the VODKA launcher in the tray until the game closes", "Oyun kapanana kadar VODKA başlatıcısını tepside tut").into());
+    f.set_t_aero(t("Windows 7 Aero theme", "Windows 7 Aero teması").into());
+    f.set_t_aero2(t("Glass and glossy buttons, like Windows 7", "Windows 7'deki gibi cam görünüm ve parlak düğmeler").into());
     f.set_version(common::VERSION.into());
     let s = settings.borrow();
     f.set_discord(s.discord);
     f.set_tray(s.tray_launcher);
+    f.set_aero(s.aero);
 
     let (w, st, sh, pl) = (f.as_weak(), settings.clone(), shared.clone(), playing.clone());
     f.on_changed(move || {
@@ -200,6 +203,12 @@ fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex
         let mut s = st.borrow_mut();
         s.discord = f.get_discord();
         s.tray_launcher = f.get_tray();
+        if s.aero != f.get_aero() {
+            s.aero = f.get_aero();
+            // New backdrop, and the Aero layout has a different height: place it again once laid out
+            let w = f.as_weak();
+            slint::Timer::single_shot(Duration::from_millis(30), move || { if let Some(f) = w.upgrade() { place_flyout(&f); } });
+        }
         let _ = s.save();
         sh.lock().unwrap().discord = s.discord;
         if !s.tray_launcher {
@@ -244,7 +253,7 @@ fn place_flyout(f: &Flyout) {
             SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW as isize);
             ShowWindow(h, SW_SHOW);
         }
-        f.set_backdrop(common::backdrop(h, 2, true));  // Mica, like the setup
+        f.set_backdrop(common::backdrop(h, 2, true, f.get_aero()));  // Mica like the setup, or Aero glass
         // Bottom right of the work area, above the tray
         let mut area: RECT = std::mem::zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut RECT as _, 0);

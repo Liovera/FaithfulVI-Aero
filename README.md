@@ -1,4 +1,18 @@
-# FaithfulVI Aero
+<p align="center">
+  <img src="docs/banner.png" alt="FaithfulVI Aero" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Liovera/FaithfulVI-Aero/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Liovera/FaithfulVI-Aero?style=for-the-badge&color=3c7fb1&label=release"></a>
+  <a href="https://github.com/Liovera/FaithfulVI-Aero/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Liovera/FaithfulVI-Aero/total?style=for-the-badge&color=5fa8e0"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=for-the-badge&logo=windows11&logoColor=white">
+  <img alt="Requires VODKA" src="https://img.shields.io/badge/requires-VODKA-ff8a3d?style=for-the-badge">
+  <img alt="Built with Rust" src="https://img.shields.io/badge/built%20with-Rust-000000?style=for-the-badge&logo=rust&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> &nbsp;·&nbsp; <a href="#install">Install</a> &nbsp;·&nbsp; <a href="#uninstall">Uninstall</a> &nbsp;·&nbsp; <a href="#how-it-works">How it works</a> &nbsp;·&nbsp; <a href="#building">Building</a>
+</p>
 
 **The Windows 7 Aero edition of [FaithfulVI](https://github.com/Liovera/FaithfulVI): a tidy PC launcher companion for Grand Theft Auto VI running through [VODKA](https://github.com/skuza-oss/vodka).**
 
@@ -17,6 +31,10 @@ FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look that you can switch
 > [!NOTE]
 > FaithfulVI is a fan-made tool. It is not affiliated with or endorsed by Rockstar Games, Take-Two Interactive, Microsoft or the VODKA project. You need your own copy of the game, already set up in VODKA.
 
+<p align="center">
+  <img src="docs/showcase.png" alt="FaithfulVI Aero setup and tray settings flyout" width="100%">
+</p>
+
 ## Features
 
 - **One shortcut to play.** A *Grand Theft Auto VI* shortcut on the desktop and in the Start menu opens VODKA. If the game is already running, it tells you instead of opening a second copy.
@@ -29,6 +47,21 @@ FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look that you can switch
 - **Updates.** When you start the game, FaithfulVI checks this repository for a newer release of FaithfulVI Aero and offers to install it. Choosing No skips that version.
 - **English and Turkish**, following your Windows display language.
 - **Clean install and uninstall.** It installs per user with no admin rights, and removes itself completely from *Apps & features* (listed as *Grand Theft Auto VI*).
+
+## Aero on or off
+
+Switch the theme in the setup or in the settings flyout; the change applies at once.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/setup.png" alt="Setup with the Aero theme" width="420"><br><sub><b>Windows 7 Aero</b></sub></td>
+    <td align="center"><img src="docs/setup-fluent.png" alt="Setup with the Fluent theme" width="420"><br><sub><b>Fluent</b> (Aero switched off)</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/flyout.png" alt="Settings flyout with the Aero theme" width="300"></td>
+    <td align="center"><img src="docs/flyout-fluent.png" alt="Settings flyout with the Fluent theme" width="300"></td>
+  </tr>
+</table>
 
 ## Install
 
@@ -75,3 +108,7 @@ The setup is written to `dist\FaithfulVI Aero Setup <version>.exe`, with PlayGTA
 | `common` | shared settings, VODKA config reading, window backdrops and the Aero theme widgets (`common/ui/theme.slint`) |
 | `assets` | icons |
 | `legacy-1.0.2` | the original C#, C and PowerShell version, for reference |
+
+---
+
+<p align="center"><sub>FaithfulVI Aero is a fan-made tool by Liovera. Not affiliated with Rockstar Games, Take-Two Interactive or the VODKA project. No game files included.</sub></p>

@@ -18,7 +18,7 @@
 
 FaithfulVI makes the game feel like a proper PC game: it opens VODKA for you, gives the game window its real name and logo, shows *Grand Theft Auto VI* as your Discord activity, and keeps VODKA out of the way in the system tray while you play.
 
-FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look that you can switch on and off in the setup and in the settings flyout: a glass frame with a sky-blue title bar, a white content panel, glossy buttons and classic checkboxes. Switch it off for the Fluent look.
+FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look throughout: a custom Windows 7 window with a glass frame, a white content panel, glossy buttons and classic checkboxes.
 
 > [!IMPORTANT]
 > **This repository contains no game files.** No executables, assets or data from Grand Theft Auto VI are included, distributed or downloaded by FaithfulVI.
@@ -43,23 +43,19 @@ FaithfulVI Aero is FaithfulVI with a **Windows 7 Aero** look that you can switch
 - **System tray.** While you play, VODKA hides in the tray behind a *Grand Theft Auto VI* icon:
   - **Left click:** settings flyout, at the bottom right like Windows' own flyouts.
   - **Right click:** show or hide VODKA, stop the game, exit the game and VODKA, settings.
-- **Settings flyout.** Discord activity on or off, hide VODKA while playing, and the Aero theme. Changes apply instantly.
+- **Settings flyout.** Discord activity on or off, and hide VODKA while playing. Changes apply instantly.
 - **Updates.** When you start the game, FaithfulVI checks this repository for a newer release of FaithfulVI Aero and offers to install it. Choosing No skips that version.
 - **English and Turkish**, following your Windows display language.
 - **Clean install and uninstall.** It installs per user with no admin rights, and removes itself completely from *Apps & features* (listed as *Grand Theft Auto VI*).
 
-## Aero on or off
+## Windows 7 Aero
 
-Switch the theme in the setup or in the settings flyout; the change applies at once.
+The setup and the settings flyout are drawn as Windows 7 windows: their own caption with a glowing title and glossy minimize and close buttons, a glass frame, a white content panel, glossy buttons and classic checkboxes.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/setup.png" alt="Setup with the Aero theme" width="420"><br><sub><b>Windows 7 Aero</b></sub></td>
-    <td align="center"><img src="docs/setup-fluent.png" alt="Setup with the Fluent theme" width="420"><br><sub><b>Fluent</b> (Aero switched off)</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/flyout.png" alt="Settings flyout with the Aero theme" width="300"></td>
-    <td align="center"><img src="docs/flyout-fluent.png" alt="Settings flyout with the Fluent theme" width="300"></td>
+    <td align="center"><img src="docs/setup.png" alt="Setup" width="420"></td>
+    <td align="center"><img src="docs/flyout.png" alt="Settings flyout" width="300"></td>
   </tr>
 </table>
 

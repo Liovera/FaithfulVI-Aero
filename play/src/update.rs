@@ -1,4 +1,5 @@
 //! Update check against this repo's GitHub releases (tags vX.Y.Z). Uses curl.exe, which ships with Windows 10 1803+.
+use crate::dialog;
 use common::{t, Settings};
 use serde_json::Value;
 use std::os::windows::process::CommandExt;
@@ -45,21 +46,27 @@ pub fn offer() -> bool {
     let Some(u) = latest() else { return false };
     let mut s = Settings::load();
     if s.skip_update == u.version { return false; }
-    let ask = if common::is_tr() {
-        format!("FaithfulVI {} çıktı (sizdeki: {}).\n\nŞimdi yüklensin mi? Kurulum bitince oyunu yeniden başlatın.\nBu sürümü atlamak için Hayır'ı seçin.", u.version, common::VERSION)
+    let (instruction, text) = if common::is_tr() {
+        (format!("FaithfulVI Aero {} çıktı", u.version),
+         format!("Sizdeki sürüm: {}. Şimdi yüklensin mi? Kurulum bitince oyunu yeniden başlatın.\nBu sürümü atlamak için Atla'yı seçin.", common::VERSION))
     } else {
-        format!("FaithfulVI {} is out (you have {}).\n\nInstall it now? Start the game again once it's installed.\nChoose No to skip this version.", u.version, common::VERSION)
+        (format!("FaithfulVI Aero {} is out", u.version),
+         format!("You have {}. Install it now? Start the game again once it's installed.\nChoose Skip to skip this version.", common::VERSION))
     };
-    if common::message(&ask, 0x24 /* MB_YESNO | MB_ICONQUESTION */) != 6 /* IDYES */ {
-        s.skip_update = u.version;
-        let _ = s.save();
-        return false;
+    let answer = dialog::ask_now(dialog::Ask { instruction: &instruction, text: &text, yes: t("Install", "Yükle"), no: t("Skip", "Atla"), default_no: false });
+    match answer {
+        Some(true) => {}
+        Some(false) => { s.skip_update = u.version; let _ = s.save(); return false; }
+        None => return false,  // closed: ask again next time
     }
     let path = std::env::temp_dir().join(&u.file);
     let got = curl(&["--max-time", "600", "-o", &path.to_string_lossy(), &u.url]).is_some() && Path::new(&path).exists();
     if got && Command::new(&path).spawn().is_ok() { return true; }
-    common::message(t("The update couldn't be downloaded. The game starts with the current version.",
-                      "Güncelleme indirilemedi. Oyun mevcut sürümle başlıyor."), 0x30);
+    dialog::ask_now(dialog::Ask {
+        instruction: t("The update couldn't be downloaded", "Güncelleme indirilemedi"),
+        text: t("The game starts with the current version.", "Oyun mevcut sürümle başlıyor."),
+        yes: t("OK", "Tamam"), no: "", default_no: false,
+    });
     false
 }
 

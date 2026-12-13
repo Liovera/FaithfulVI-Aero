@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use windows_sys::Win32::Foundation::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
+mod dialog;
 mod discord;
 mod procs;
 mod update;
@@ -37,8 +37,6 @@ struct Playing {
     launcher_hwnd: HWND,
     launcher_shown: bool,
     _tray: TrayIcon,
-    show_item: MenuItem,
-    ids: [tray_icon::menu::MenuId; 4],
 }
 
 fn main() {
@@ -50,6 +48,14 @@ fn main() {
         setup_flyout(&flyout, &Rc::new(RefCell::new(s)), &shared, &Rc::default());
         show_flyout(&flyout, procs::find_game().is_some());
         let _ = slint::run_event_loop();  // ends when the flyout closes
+        return;
+    }
+    // PlayGTAVI.exe /menu: just the tray menu at the mouse (for checking it without starting the game)
+    if std::env::args().any(|a| a.eq_ignore_ascii_case("/menu")) {
+        let menu = TrayMenu::new().unwrap();
+        setup_menu(&menu, &Rc::default());
+        show_menu(&menu);
+        let _ = slint::run_event_loop();  // ends when the menu closes
         return;
     }
     // VODKA runs the game inside vodka.exe, so any vodka.exe means the game is up
@@ -78,10 +84,14 @@ fn main() {
     let playing: Rc<RefCell<Option<Playing>>> = Rc::default();
     let settings_rc = Rc::new(RefCell::new(settings.clone()));
     setup_flyout(&flyout, &settings_rc, &shared, &playing);
+    let menu = TrayMenu::new().unwrap();
+    let action = Rc::new(std::cell::Cell::new(None));
+    setup_menu(&menu, &action);
 
     let timer = slint::Timer::default();
     let mut next_scan = Instant::now();
     let fw = flyout.as_weak();
+    let mw = menu.as_weak();
     let st = settings_rc.clone();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(200), move || {
         let mut p = playing.borrow_mut();
@@ -116,37 +126,41 @@ fn main() {
             unsafe { ShowWindow(pl.launcher_hwnd, SW_HIDE); }
         }
         while let Ok(e) = TrayIconEvent::receiver().try_recv() {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                let Some(f) = fw.upgrade() else { continue };
-                // Clicking the icon takes focus from an open flyout, which then closes itself: that click means close
-                let just_closed = FLYOUT_CLOSED.get().is_some_and(|t| t.elapsed() < Duration::from_millis(400));
-                if f.window().is_visible() { let _ = f.hide(); } else if !just_closed { show_flyout(&f, true); }
-            }
-        }
-        while let Ok(e) = MenuEvent::receiver().try_recv() {
-            match pl.ids.iter().position(|id| *id == e.id) {
-                Some(0) => {
-                    pl.launcher_shown = !pl.launcher_shown;
-                    if pl.launcher_shown { show_launcher(pl); } else if !pl.launcher_hwnd.is_null() { unsafe { ShowWindow(pl.launcher_hwnd, SW_HIDE); } }
-                    pl.show_item.set_text(if pl.launcher_shown { t("Hide VODKA launcher", "VODKA başlatıcısını gizle") } else { t("Show VODKA launcher", "VODKA başlatıcısını göster") });
+            match e {
+                TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
+                    let Some(f) = fw.upgrade() else { continue };
+                    // Clicking the icon takes focus from an open flyout, which then closes itself: that click means close
+                    let just_closed = FLYOUT_CLOSED.get().is_some_and(|t| t.elapsed() < Duration::from_millis(400));
+                    if f.window().is_visible() { let _ = f.hide(); } else if !just_closed { show_flyout(&f, true); }
                 }
-                Some(1) => {
-                    if common::message(t("Stop Grand Theft Auto VI?\nUnsaved progress will be lost.",
-                                         "Grand Theft Auto VI durdurulsun mu?\nKaydedilmemiş ilerleme kaybolur."), 0x134) == IDYES {
-                        procs::stop_gracefully(vec![(pl.game.pid, procs::find_window(pl.game.pid, "sgaWindowClass"))]);
-                    }
+                TrayIconEvent::Click { button: MouseButton::Right, button_state: MouseButtonState::Up, .. } => {
+                    if let Some(m) = mw.upgrade() { m.set_launcher_shown(pl.launcher_shown); show_menu(&m); }
                 }
-                Some(2) => {
-                    if common::message(t("Close Grand Theft Auto VI and the VODKA launcher?\nUnsaved progress will be lost.",
-                                         "Grand Theft Auto VI ve VODKA başlatıcısı kapatılsın mı?\nKaydedilmemiş ilerleme kaybolur."), 0x134) == IDYES {
-                        let mut targets = vec![(pl.game.pid, procs::find_window(pl.game.pid, "sgaWindowClass"))];
-                        targets.extend(procs::find("vodka-launcher.exe").into_iter().map(|pid| (pid, pl.launcher_hwnd)));
-                        procs::stop_gracefully(targets);
-                    }
-                }
-                Some(3) => { if let Some(f) = fw.upgrade() { show_flyout(&f, true); } }
                 _ => {}
             }
+        }
+        // A tray menu pick: run here, where the game is at hand
+        let stop_text = t("Unsaved progress will be lost.", "Kaydedilmemiş ilerleme kaybolur.");
+        let (yes, no) = (t("Yes", "Evet"), t("No", "Hayır"));
+        match action.take() {
+            Some(0) => {
+                pl.launcher_shown = !pl.launcher_shown;
+                if pl.launcher_shown { show_launcher(pl); } else if !pl.launcher_hwnd.is_null() { unsafe { ShowWindow(pl.launcher_hwnd, SW_HIDE); } }
+            }
+            Some(1) => {
+                let targets = vec![(pl.game.pid, procs::find_window(pl.game.pid, "sgaWindowClass"))];
+                dialog::ask(dialog::Ask { instruction: t("Stop Grand Theft Auto VI?", "Grand Theft Auto VI durdurulsun mu?"), text: stop_text, yes, no, default_no: true },
+                    move |a| if a == Some(true) { procs::stop_gracefully(targets) });
+            }
+            Some(2) => {
+                let mut targets = vec![(pl.game.pid, procs::find_window(pl.game.pid, "sgaWindowClass"))];
+                targets.extend(procs::find("vodka-launcher.exe").into_iter().map(|pid| (pid, pl.launcher_hwnd)));
+                dialog::ask(dialog::Ask { instruction: t("Close Grand Theft Auto VI and the VODKA launcher?", "Grand Theft Auto VI ve VODKA başlatıcısı kapatılsın mı?"),
+                                          text: stop_text, yes, no, default_no: true },
+                    move |a| if a == Some(true) { procs::stop_gracefully(targets) });
+            }
+            Some(3) => { if let Some(f) = fw.upgrade() { show_flyout(&f, true); } }
+            _ => {}
         }
     });
 
@@ -156,23 +170,81 @@ fn main() {
 fn start_playing(game: procs::Proc) -> Playing {
     // The launcher's MainWindowHandle is a Tao helper window, so find the real Tauri one
     let launcher_hwnd = unsafe { FindWindowW(wide("Tauri Window").as_ptr(), wide("VODKA").as_ptr()) };
-    let items = [
-        MenuItem::new(t("Show VODKA launcher", "VODKA başlatıcısını göster"), true, None),
-        MenuItem::new(t("Stop game", "Oyunu durdur"), true, None),
-        MenuItem::new(t("Exit game and launcher", "Oyundan ve başlatıcıdan çık"), true, None),
-        MenuItem::new(t("FaithfulVI settings…", "FaithfulVI ayarları…"), true, None),
-    ];
-    let menu = Menu::new();
-    let _ = menu.append_items(&[&items[0], &items[1], &items[2], &PredefinedMenuItem::separator(), &items[3]]);
+    // Left click opens the settings flyout, right click our Aero menu (both handled in the main timer)
     let tray = TrayIconBuilder::new()
         .with_icon(tray_icon::Icon::from_resource(1, None).expect("icon resource"))
         .with_tooltip(GAME_NAME)
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false)  // left click opens the settings flyout; right click opens the menu
         .build()
         .expect("tray icon");
-    let show_item = items[0].clone();
-    Playing { game, launcher_hwnd, launcher_shown: false, _tray: tray, show_item, ids: items.map(|i| i.id().clone()) }
+    Playing { game, launcher_hwnd, launcher_shown: false, _tray: tray }
+}
+
+// ---------- tray menu ----------
+
+/// The tray menu; a pick is put in `action` for the main timer
+fn setup_menu(m: &TrayMenu, action: &Rc<std::cell::Cell<Option<i32>>>) {
+    m.set_t_show(t("Show VODKA launcher", "VODKA başlatıcısını göster").into());
+    m.set_t_hide(t("Hide VODKA launcher", "VODKA başlatıcısını gizle").into());
+    m.set_t_stop(t("Stop game", "Oyunu durdur").into());
+    m.set_t_exit(t("Exit game and launcher", "Oyundan ve başlatıcıdan çık").into());
+    m.set_t_settings(t("FaithfulVI settings…", "FaithfulVI ayarları…").into());
+    let (w, action) = (m.as_weak(), action.clone());
+    m.on_activated(move |i| { let _ = w.unwrap().hide(); action.set(Some(i)); });
+    let w = m.as_weak();
+    m.on_dismiss(move || { let _ = w.unwrap().hide(); });
+    close_on_blur(m, || {});
+}
+
+/// Opens the menu at the mouse, above and right of it like Windows' own, kept inside the work area
+fn show_menu(m: &TrayMenu) {
+    m.window().set_position(slint::PhysicalPosition::new(-10000, -10000));  // off screen until measured
+    let _ = m.show();
+    let w = m.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(30), move || {
+        let Some(m) = w.upgrade() else { return };
+        let Some(h) = common::hwnd(m.window()) else { return };
+        unsafe {
+            tool_window(h);
+            let small = 3i32;  // Windows 7 menus are square: the least rounding DWM offers
+            windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute(h, 33, &small as *const i32 as _, 4);
+            let mut c = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut c);
+            let mut area: RECT = std::mem::zeroed();
+            SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut RECT as _, 0);
+            let s = m.window().size();
+            let (w, h2) = (s.width as i32, s.height as i32);
+            let x = if c.x + w > area.right { c.x - w } else { c.x }.max(area.left);
+            let y = if c.y - h2 < area.top { c.y } else { c.y - h2 }.min(area.bottom - h2);
+            m.window().set_position(slint::PhysicalPosition::new(x, y));
+            SetForegroundWindow(h);
+        }
+    });
+}
+
+/// No taskbar button, like a flyout or menu
+unsafe fn tool_window(h: HWND) {
+    let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
+    if ex & WS_EX_TOOLWINDOW as isize == 0 {
+        ShowWindow(h, SW_HIDE);
+        SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW as isize);
+        ShowWindow(h, SW_SHOW);
+    }
+}
+
+/// Hides the window when it loses focus, like Windows' own flyouts and menus
+/// (only once it has had focus: Windows may refuse focus to a process the user didn't just click)
+fn close_on_blur<C: slint::ComponentHandle + 'static>(c: &C, on_close: impl Fn() + 'static) {
+    let w = c.as_weak();
+    let had_focus = std::cell::Cell::new(false);
+    let timer = Box::leak(Box::new(slint::Timer::default()));
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(100), move || {
+        let Some(c) = w.upgrade() else { return };
+        if !c.window().is_visible() { had_focus.set(false); return; }
+        if let Some(h) = common::hwnd(c.window()) {
+            let focused = unsafe { GetForegroundWindow() } == h;
+            if focused { had_focus.set(true); } else if had_focus.get() { let _ = c.hide(); on_close(); }
+        }
+    });
 }
 
 fn show_launcher(pl: &Playing) {
@@ -184,18 +256,14 @@ fn show_launcher(pl: &Playing) {
 // ---------- settings flyout ----------
 
 fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex<Shared>>, playing: &Rc<RefCell<Option<Playing>>>) {
-    f.set_dark(common::dark_mode());
     f.set_t_discord(t("Discord activity", "Discord etkinliği").into());
     f.set_t_discord2(t("Show Grand Theft Auto VI on your Discord profile", "Discord profilinde Grand Theft Auto VI'yı göster").into());
     f.set_t_tray(t("Hide VODKA while playing", "Oynarken VODKA'yı gizle").into());
     f.set_t_tray2(t("Keep the VODKA launcher in the tray until the game closes", "Oyun kapanana kadar VODKA başlatıcısını tepside tut").into());
-    f.set_t_aero(t("Windows 7 Aero theme", "Windows 7 Aero teması").into());
-    f.set_t_aero2(t("Glass and glossy buttons, like Windows 7", "Windows 7'deki gibi cam görünüm ve parlak düğmeler").into());
     f.set_version(common::VERSION.into());
     let s = settings.borrow();
     f.set_discord(s.discord);
     f.set_tray(s.tray_launcher);
-    f.set_aero(s.aero);
 
     let (w, st, sh, pl) = (f.as_weak(), settings.clone(), shared.clone(), playing.clone());
     f.on_changed(move || {
@@ -203,12 +271,6 @@ fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex
         let mut s = st.borrow_mut();
         s.discord = f.get_discord();
         s.tray_launcher = f.get_tray();
-        if s.aero != f.get_aero() {
-            s.aero = f.get_aero();
-            // New backdrop, and the Aero layout has a different height: place it again once laid out
-            let w = f.as_weak();
-            slint::Timer::single_shot(Duration::from_millis(30), move || { if let Some(f) = w.upgrade() { place_flyout(&f); } });
-        }
         let _ = s.save();
         sh.lock().unwrap().discord = s.discord;
         if !s.tray_launcher {
@@ -218,19 +280,7 @@ fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex
     let w = f.as_weak();
     f.on_dismiss(move || { let _ = w.unwrap().hide(); });
 
-    // Close when it loses focus, like Windows' own flyouts
-    // (only once it has had focus: Windows may refuse focus to a process the user didn't just click)
-    let w = f.as_weak();
-    let had_focus = std::cell::Cell::new(false);
-    let timer = Box::leak(Box::new(slint::Timer::default()));
-    timer.start(slint::TimerMode::Repeated, Duration::from_millis(100), move || {
-        let Some(f) = w.upgrade() else { return };
-        if !f.window().is_visible() { had_focus.set(false); return; }
-        if let Some(h) = common::hwnd(f.window()) {
-            let focused = unsafe { GetForegroundWindow() } == h;
-            if focused { had_focus.set(true); } else if had_focus.get() { let _ = f.hide(); FLYOUT_CLOSED.set(Some(Instant::now())); }
-        }
-    });
+    close_on_blur(f, || FLYOUT_CLOSED.set(Some(Instant::now())));
 }
 
 fn show_flyout(f: &Flyout, running: bool) {
@@ -246,14 +296,8 @@ fn show_flyout(f: &Flyout, running: bool) {
 fn place_flyout(f: &Flyout) {
     let Some(h) = common::hwnd(f.window()) else { return };
     unsafe {
-        // No taskbar button, like a flyout
-        let ex = GetWindowLongPtrW(h, GWL_EXSTYLE);
-        if ex & WS_EX_TOOLWINDOW as isize == 0 {
-            ShowWindow(h, SW_HIDE);
-            SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_TOOLWINDOW as isize);
-            ShowWindow(h, SW_SHOW);
-        }
-        f.set_backdrop(common::backdrop(h, 2, true, f.get_aero()));  // Mica like the setup, or Aero glass
+        tool_window(h);
+        f.set_backdrop(common::backdrop(h));  // Aero glass, like the setup
         // Bottom right of the work area, above the tray
         let mut area: RECT = std::mem::zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut RECT as _, 0);

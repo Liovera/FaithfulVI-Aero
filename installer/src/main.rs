@@ -42,14 +42,13 @@ fn remove(p: &Path) -> std::io::Result<()> {
 
 // ---------- install / uninstall ----------
 
-fn do_install(game_dir: &Path, vodka: &str, shortcuts: &[PathBuf], register: bool, aero: bool) -> R<()> {
+fn do_install(game_dir: &Path, vodka: &str, shortcuts: &[PathBuf], register: bool) -> R<()> {
     std::fs::create_dir_all(game_dir.join("mods"))?;
     for (name, bytes) in FILES { std::fs::write(game_dir.join(name), bytes)?; }
     for name in LEGACY { remove(&game_dir.join(name))?; }
     // PlayGTAVI.exe finds this PC's VODKA launcher here
     let mut s = Settings::load();
     s.vodka_launcher = vodka.to_string();
-    s.aero = aero;  // the theme picked here is the launcher's too
     s.save()?;
 
     let play = game_dir.join("PlayGTAVI.exe");
@@ -121,38 +120,37 @@ fn main() {
 
     if args.len() > 1 && args[0] == "/test" {
         let dir = PathBuf::from(&args[1]);
-        if let Err(e) = do_install(&dir, DEFAULT_VODKA, &[dir.join(format!("{GAME_NAME}.lnk"))], false, Settings::load().aero) {
+        if let Err(e) = do_install(&dir, DEFAULT_VODKA, &[dir.join(format!("{GAME_NAME}.lnk"))], false) {
             let _ = std::fs::write(dir.join("error.txt"), e.to_string());
             std::process::exit(1);
         }
         return;
     }
     let ui = SetupWindow::new().unwrap();
-    ui.set_dark(common::dark_mode());
-    ui.set_aero(Settings::load().aero);
-    ui.on_theme_changed({
-        let w = ui.as_weak();
-        move || { let ui = w.unwrap(); if let Some(h) = common::hwnd(ui.window()) { ui.set_backdrop(common::backdrop(h, 2, false, ui.get_aero())); } }
-    });
+    ui.on_drag({ let w = ui.as_weak(); move || common::start_drag(&w.unwrap()) });
+    ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
+    ui.on_close_window({ let w = ui.as_weak(); move || { let _ = w.unwrap().hide(); } });
     ui.set_window_title(t("FaithfulVI Setup", "FaithfulVI Kurulumu").into());
+    ui.set_t_min(t("Minimize", "Simge durumuna küçült").into());
+    ui.set_t_max(t("Maximize", "Ekranı kapla").into());
+    ui.set_t_close(t("Close", "Kapat").into());
     ui.set_secondary_text(t("Cancel", "İptal").into());
     ui.on_secondary({ let w = ui.as_weak(); move || { let _ = w.unwrap().hide(); } });
     if args.first().map(String::as_str) == Some("/uninstall") { uninstall_page(&ui) } else { install_page(&ui) }
 
-    // Mica, once Slint has made the native window
+    // Glass, once Slint has made the native window
     let _ = ui.show();
     let w = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(30), move || {
         let ui = w.unwrap();
-        if let Some(h) = common::hwnd(ui.window()) {
-            ui.set_backdrop(common::backdrop(h, 2, false, ui.get_aero()));
-            // Fixed-size dialog: no maximize button or resize border
-            use windows_sys::Win32::UI::WindowsAndMessaging::*;
-            unsafe {
-                let st = GetWindowLongPtrW(h, GWL_STYLE);
-                SetWindowLongPtrW(h, GWL_STYLE, st & !((WS_MAXIMIZEBOX | WS_THICKFRAME) as isize));
-                SetWindowPos(h, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-            }
+        let Some(h) = common::hwnd(ui.window()) else { return };
+        ui.set_backdrop(common::backdrop(h));
+        // Fixed-size dialog: no resize border
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        unsafe {
+            let st = GetWindowLongPtrW(h, GWL_STYLE);
+            SetWindowLongPtrW(h, GWL_STYLE, st & !(WS_THICKFRAME as isize));
+            SetWindowPos(h, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
         }
     });
     let _ = slint::run_event_loop();
@@ -199,7 +197,6 @@ fn install_page(ui: &SetupWindow) {
     ui.set_t_browse(t("Browse…", "Gözat…").into());
     ui.set_t_desk(t("Desktop shortcut", "Masaüstü kısayolu").into());
     ui.set_t_start(t("Start menu shortcut", "Başlat menüsü kısayolu").into());
-    ui.set_t_aero(t("Windows 7 Aero theme", "Windows 7 Aero teması").into());
     ui.set_primary_text(t("Install", "Yükle").into());
 
     struct Paths { game: Option<PathBuf>, vodka: Option<PathBuf> }
@@ -256,7 +253,7 @@ fn install_page(ui: &SetupWindow) {
         let mut links = Vec::new();
         if ui.get_desk() { links.push(desktop_lnk()); }
         if ui.get_start() { links.push(start_lnk()); }
-        if let Err(e) = do_install(game, &vodka.to_string_lossy(), &links, true, ui.get_aero()) { ui.set_error(e.to_string().into()); return; }
+        if let Err(e) = do_install(game, &vodka.to_string_lossy(), &links, true) { ui.set_error(e.to_string().into()); return; }
         ui.set_sub(format!("{PRODUCT} {}", t("is installed.", "yüklendi.")).into());
         let place = match (ui.get_desk(), ui.get_start()) {
             (true, true) => t("desktop or Start menu", "masaüstünden veya Başlat menüsünden"),

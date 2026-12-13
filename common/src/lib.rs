@@ -1,4 +1,4 @@
-//! Shared by PlayGTAVI.exe and the setup: language, settings, VODKA's config, message boxes, Fluent backdrops.
+//! Shared by PlayGTAVI.exe and the setup: language, settings, VODKA's config, message boxes, the Aero glass backdrop.
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use windows_sys::Win32::Foundation::HWND;
@@ -39,7 +39,7 @@ pub fn old_settings_dir() -> PathBuf { appdata().join("Liovera GTA VI Launcher")
 fn settings_file() -> PathBuf { settings_dir().join("settings.json") }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Settings { pub discord: bool, pub tray_launcher: bool, pub vodka_launcher: String, /** Windows 7 Aero look instead of Fluent */ pub aero: bool, /** update the user said No to */ pub skip_update: String }
+pub struct Settings { pub discord: bool, pub tray_launcher: bool, pub vodka_launcher: String, /** update the user said No to */ pub skip_update: String }
 
 impl Settings {
     pub fn load() -> Settings {
@@ -50,13 +50,12 @@ impl Settings {
             discord: v["discord"].as_bool().unwrap_or(true),
             tray_launcher: v["trayLauncher"].as_bool().unwrap_or(true),
             vodka_launcher: v["vodkaLauncher"].as_str().unwrap_or(DEFAULT_VODKA).to_string(),
-            aero: v["theme"] == "aero",
             skip_update: v["skipUpdate"].as_str().unwrap_or_default().to_string(),
         }
     }
     pub fn save(&self) -> std::io::Result<()> {
         std::fs::create_dir_all(settings_dir())?;
-        let v = json!({ "discord": self.discord, "trayLauncher": self.tray_launcher, "vodkaLauncher": self.vodka_launcher, "theme": if self.aero { "aero" } else { "fluent" }, "skipUpdate": self.skip_update });
+        let v = json!({ "discord": self.discord, "trayLauncher": self.tray_launcher, "vodkaLauncher": self.vodka_launcher, "skipUpdate": self.skip_update });
         std::fs::write(settings_file(), serde_json::to_string_pretty(&v).unwrap())
     }
 }
@@ -82,7 +81,7 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
     vodka_setting("larpExe").and_then(|e| Path::new(&e).parent().map(|p| p.join("mods")))
 }
 
-// ---------- window backdrops (Windows 11 22H2+): Fluent Mica/acrylic, or Aero-style glass ----------
+// ---------- window backdrop (Windows 11 22H2+): Aero-style glass ----------
 
 pub fn hwnd(w: &slint::Window) -> Option<HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -92,42 +91,39 @@ pub fn hwnd(w: &slint::Window) -> Option<HWND> {
     }
 }
 
-pub fn dark_mode() -> bool {
-    let mut v = 1u32;
-    let mut n = 4u32;
-    let key = wide(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
-    let name = wide("AppsUseLightTheme");
-    unsafe {
-        windows_sys::Win32::System::Registry::RegGetValueW(
-            windows_sys::Win32::System::Registry::HKEY_CURRENT_USER, key.as_ptr(), name.as_ptr(),
-            windows_sys::Win32::System::Registry::RRF_RT_REG_DWORD, std::ptr::null_mut(), &mut v as *mut u32 as _, &mut n);
-    }
-    v == 0
-}
-
-/// Fluent: Mica (2) for app windows, acrylic (3) for flyouts. Aero: blurred glass (acrylic) with a Windows 7 sky-blue
-/// title bar; Aero was light-only. True when the backdrop took, so the UI should draw transparent. Safe to call again
-/// to switch themes.
-pub fn backdrop(h: HWND, kind: i32, rounded: bool, aero: bool) -> bool {
+/// Blurred glass (acrylic) behind a frameless window, with rounded corners. True when the backdrop took,
+/// so the UI should draw its glass translucent.
+pub fn backdrop(h: HWND) -> bool {
     unsafe {
         let set = |attr: u32, v: i32| DwmSetWindowAttribute(h, attr, &v as *const i32 as _, 4);
-        set(20, (dark_mode() && !aero) as i32);  // dark frame
-        // Caption, border and caption text colours (0x00BBGGRR); 0xFFFFFFFF puts back the system default
-        let (caption, border, text) = if aero { (0x00EBCBA9, 0x00B07E4A, 0x00000000) } else { (-1, -1, -1) };
-        set(35, caption);
-        set(34, border);
-        set(36, text);
-        let kind = if aero { 3 } else { kind };
-        if rounded {
-            set(33, 2);  // rounded corners on a frameless window
-            // A frameless window keeps WS_SYSMENU: with the frame extended below, DWM would draw a close button
-            use windows_sys::Win32::UI::WindowsAndMessaging::*;
-            let st = GetWindowLongPtrW(h, GWL_STYLE);
-            SetWindowLongPtrW(h, GWL_STYLE, st & !((WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CAPTION) as isize));
-        }
-        if set(38, kind) != 0 { return false; }
+        set(33, 2);  // rounded corners on a frameless window
+        // A frameless window keeps WS_SYSMENU: with the frame extended below, DWM would draw a close button
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
+        let st = GetWindowLongPtrW(h, GWL_STYLE);
+        SetWindowLongPtrW(h, GWL_STYLE, st & !((WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CAPTION) as isize));
+        if set(38, 3) != 0 { return false; }
         let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
         DwmExtendFrameIntoClientArea(h, &m);
         true
     }
+}
+
+/// Our own caption was pressed: let Windows move the window (with snapping), like a press on a native caption.
+/// Runs after the press is handled. Slint never sees the release once Windows runs the move, so its grab is ended
+/// first, or every later click would go to the caption.
+pub fn start_drag<C: slint::ComponentHandle + 'static>(c: &C) {
+    let w = c.as_weak();
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let Some(c) = w.upgrade() else { return };
+        let Some(h) = hwnd(c.window()) else { return };
+        c.window().dispatch_event(slint::platform::WindowEvent::PointerReleased {
+            position: slint::LogicalPosition::new(0.0, 0.0), button: slint::platform::PointerEventButton::Left });
+        use windows_sys::Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::ReleaseCapture, WindowsAndMessaging::*}};
+        unsafe {
+            let mut p = POINT { x: 0, y: 0 };
+            GetCursorPos(&mut p);
+            ReleaseCapture();
+            PostMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, ((p.y as isize & 0xFFFF) << 16) | (p.x as isize & 0xFFFF));
+        }
+    });
 }

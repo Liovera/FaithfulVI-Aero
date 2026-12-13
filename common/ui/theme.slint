@@ -1,6 +1,5 @@
-// Widgets that follow the launcher's theme: Fluent (Slint's fluent style) or Windows 7 Aero (drawn here).
+// Windows 7 Aero widgets, drawn here.
 // Aero values follow Windows 7's Aero theme: glossy two-tone buttons, blue hover, 13 px checkboxes, Segoe UI 9 pt.
-import { Button, CheckBox, Switch, Palette } from "std-widgets.slint";
 
 export global Aero {
     out property <brush> text: #000000;
@@ -9,21 +8,114 @@ export global Aero {
     out property <length> font-size: 12px;      // Segoe UI 9 pt
 }
 
-// Sky-blue glass tint over the blurred backdrop (opaque when there's no backdrop)
-export component AeroGlass inherits Rectangle {
-    in property <bool> backdrop;
-    background: backdrop ? @linear-gradient(180deg, #d4e6f8b8 0%, #a9c8e8a0 55%, #8fb5dca8 100%)
-                         : @linear-gradient(180deg, #d9e8f7 0%, #b9d3ee 55%, #a3c4e6 100%);
+// Caption button, Windows 7 sizes at 96 dpi: minimize 26, maximize 25, close 47, all 18 px tall
+component CaptionButton inherits Rectangle {
+    in property <int> kind;  // 0 minimize, 1 maximize, 2 close
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: kind == 2 ? 47px : kind == 1 ? 25px : 26px;
+    height: 18px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.clicked(); }
+    property <bool> hot: enabled && t.has-hover;
+    property <bool> down: enabled && t.pressed;
+    background: kind == 2
+        ? (down ? @linear-gradient(180deg, #d19a88 0%, #b04a35 45%, #8a1a05 50%, #c3523b 100%)
+           : hot ? @linear-gradient(180deg, #f8bcaa 0%, #ea735c 45%, #d63d1f 50%, #f2906f 100%)
+           : @linear-gradient(180deg, #e9a99a 0%, #d0705f 45%, #c1412b 50%, #d6816b 100%))
+        : (down ? @linear-gradient(180deg, #9cc4de 0%, #5490ba 45%, #1d5e8f 50%, #4a9ad0 100%)
+           : hot ? @linear-gradient(180deg, #d2ecfb 0%, #9fd2f3 45%, #4ba3dd 50%, #8ad4fb 100%)
+           : @linear-gradient(180deg, #f6f7f8 0%, #e6e8ea 45%, #d2d5d9 50%, #e2e5e8 100%));
+    // inner highlight
+    Rectangle { border-width: 1px; border-color: #ffffff70; }
+    // White glyphs with a dark outline, like Windows 7's
+    Rectangle {
+        opacity: root.enabled ? 1 : 0.35;
+        if kind == 0: Rectangle {
+            x: (parent.width - 11px) / 2; y: 10px; width: 11px; height: 4px;
+            background: #ffffff; border-width: 1px; border-color: #2f3d4f;
+        }
+        if kind == 1: Rectangle {
+            x: (parent.width - 12px) / 2; y: 4px; width: 12px; height: 10px;
+            background: #2f3d4f;
+            Rectangle { x: 1px; y: 1px; width: 10px; height: 8px; background: #ffffff; }
+            Rectangle { x: 3px; y: 4px; width: 6px; height: 3px; background: #2f3d4f; }
+        }
+        if kind == 2: Path {
+            x: (parent.width - 12px) / 2; y: (parent.height - 11px) / 2; width: 12px; height: 11px;
+            viewbox-width: 12; viewbox-height: 11;
+            commands: "M 1.5 1.5 L 10.5 9.5 M 10.5 1.5 L 1.5 9.5";
+            stroke: #5c1a10; stroke-width: 4.2px; fill: transparent;
+        }
+        if kind == 2: Path {
+            x: (parent.width - 12px) / 2; y: (parent.height - 11px) / 2; width: 12px; height: 11px;
+            viewbox-width: 12; viewbox-height: 11;
+            commands: "M 1.5 1.5 L 10.5 9.5 M 10.5 1.5 L 1.5 9.5";
+            stroke: #ffffff; stroke-width: 2px; fill: transparent;
+        }
+    }
+    t := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
-// White content area with Windows 7's soft blue-grey edge
-export component AeroPanel inherits Rectangle {
-    background: #ffffff;
-    border-color: #8ea6c1;
+// A Windows 7 window, drawn like its standard frame: dark outer line, light inner line, silver frame 6 px wide,
+// 28 px caption (icon, black title, buttons hanging from the top edge), and the content area inside a 1 px edge.
+// drag() fires on a left press on the caption, to start a native window move. The content goes in as children.
+export component AeroWindow inherits Rectangle {
+    in property <string> title;
+    in property <image> icon;
+    in property <bool> caption: true;       // flyouts have no caption
+    in property <bool> minimizable: true;   // dialogs only have a close button
+    in property <string> t-min;
+    in property <string> t-max;
+    in property <string> t-close;
+    callback drag();
+    callback minimize();
+    callback close-window();
+
+    background: @linear-gradient(180deg, #e9eaec 0%, #d6d8db 12%, #cdd0d4 55%, #c3c6ca 100%);
+    border-radius: 8px;  // matches DWM's rounded corners
     border-width: 1px;
-    border-radius: 4px;
-    drop-shadow-blur: 6px;
-    drop-shadow-color: #00000030;
+    border-color: #3c3f44;
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: 1px; border-color: #ffffffa0; border-radius: 7px; }
+
+    VerticalLayout {
+        padding-left: 6px; padding-right: 6px; padding-bottom: 6px; padding-top: root.caption ? 0 : 6px;
+        if root.caption: Rectangle {
+            height: 28px;
+            TouchArea {
+                pointer-event(e) => { if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.drag(); } }
+            }
+            HorizontalLayout {
+                padding-left: 1px; spacing: 3px; alignment: start;
+                VerticalLayout { alignment: center; Image { source: root.icon; width: 16px; height: 16px; } }
+                Text { text: root.title; font-size: Aero.font-size; color: #000000; vertical-alignment: center; }
+            }
+            // button group: the dark background shows through as the 1 px outline and dividers
+            Rectangle {
+                x: parent.width - self.width; y: 0;
+                width: root.minimizable ? 1px + 26px + 1px + 25px + 1px + 47px + 1px : 1px + 47px + 1px; height: 20px;
+                border-bottom-left-radius: 3px; border-bottom-right-radius: 3px;
+                clip: true;
+                background: #45484d;
+                HorizontalLayout {
+                    padding-left: 1px; padding-right: 1px; padding-bottom: 1px; padding-top: 1px; spacing: 1px;
+                    if root.minimizable: CaptionButton { kind: 0; label: root.t-min; clicked => { root.minimize(); } }
+                    if root.minimizable: CaptionButton { kind: 1; label: root.t-max; enabled: false; }  // fixed-size windows
+                    CaptionButton { kind: 2; label: root.t-close; clicked => { root.close-window(); } }
+                }
+            }
+        }
+        // content area
+        Rectangle {
+            background: #ffffff;
+            border-width: 1px;
+            border-color: #828790;
+            VerticalLayout { padding: 1px; @children }
+        }
+    }
 }
 
 component AeroButton inherits Rectangle {
@@ -91,53 +183,24 @@ component AeroCheck inherits TouchArea {
     }
 }
 export component TButton inherits VerticalLayout {
-    alignment: center;  // Aero buttons keep Windows 7's 23 px height inside taller rows
+    alignment: center;  // keeps Windows 7's 23 px button height inside taller rows
     horizontal-stretch: 0;
-    in property <bool> aero;
     in property <string> text;
     in property <bool> primary;
     in property <bool> enabled: true;
     callback clicked();
-    if aero: AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
-    if !aero: Button { text: root.text; primary: root.primary; enabled: root.enabled; min-width: 110px; clicked => { root.clicked(); } }
+    AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
-export component TCheck inherits HorizontalLayout {
-    in property <bool> aero;
-    in property <string> text;
-    in-out property <bool> checked;
-    callback toggled();
-    if aero: AeroCheck { text: root.text; checked <=> root.checked; toggled => { root.toggled(); } }
-    if !aero: CheckBox { text: root.text; checked <=> root.checked; toggled => { root.toggled(); } }
-}
+export { AeroCheck as TCheck }
 
-// A setting row: Fluent card with a switch on the right, or an Aero checkbox with its caption below
-export component TToggle inherits Rectangle {
-    in property <bool> aero;
-    in property <bool> dark;
+// A setting row: a checkbox with its caption below
+export component TToggle inherits VerticalLayout {
     in property <string> label;
     in property <string> caption;
     in-out property <bool> checked;
     callback toggled();
-    background: aero ? transparent : dark ? #ffffff0d : #ffffffb3;
-    border-color: aero ? transparent : dark ? #ffffff18 : #00000014;
-    border-width: 1px;
-    border-radius: 6px;
-    // One unconditional layout, so the row can size itself around whichever look is shown
-    VerticalLayout {
-    if aero: VerticalLayout {
-        padding-top: 4px; padding-bottom: 4px; spacing: 1px;
-        AeroCheck { text: root.label; checked <=> root.checked; toggled => { root.toggled(); } }
-        HorizontalLayout { padding-left: 19px; Text { text: root.caption; font-size: Aero.font-size; color: Aero.text2; wrap: word-wrap; } }
-    }
-    if !aero: HorizontalLayout {
-        padding-left: 14px; padding-right: 14px; padding-top: 12px; padding-bottom: 12px; spacing: 16px;
-        VerticalLayout {
-            alignment: center;
-            Text { text: root.label; font-size: 14px; color: Palette.foreground; wrap: word-wrap; }
-            Text { text: root.caption; font-size: 12px; color: Palette.foreground.with-alpha(0.72); wrap: word-wrap; }
-        }
-        Switch { checked <=> root.checked; toggled => { root.toggled(); } }
-    }
-    }
+    padding-top: 4px; padding-bottom: 4px; spacing: 1px;
+    AeroCheck { text: root.label; checked <=> root.checked; toggled => { root.toggled(); } }
+    HorizontalLayout { padding-left: 19px; Text { text: root.caption; font-size: Aero.font-size; color: Aero.text2; wrap: word-wrap; } }
 }

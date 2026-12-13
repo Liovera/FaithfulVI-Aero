@@ -1,18 +1,13 @@
-// Setup and uninstaller window: Fluent (Mica backdrop) or Windows 7 Aero (glass frame, white panel, grey button bar)
-import { Palette } from "std-widgets.slint";
-import { Aero, AeroGlass, AeroPanel, TButton, TCheck } from "../../common/ui/theme.slint";
+// Setup and uninstaller window, Windows 7: standard frame and caption, white content, grey button bar
+import { Aero, AeroWindow, TButton, TCheck } from "../../common/ui/theme.slint";
 
 component Card inherits Rectangle {
-    in property <bool> dark;
-    in property <bool> aero;
-    background: aero ? transparent : dark ? #ffffff0d : #ffffffb3;
-    border-color: aero ? #d5dfe5 : dark ? #ffffff18 : #00000014;
+    border-color: #d5dfe5;
     border-width: 1px;
-    border-radius: aero ? 3px : 8px;
+    border-radius: 3px;
 }
 
 component PathRow inherits HorizontalLayout {
-    in property <bool> aero;
     in property <string> caption;
     in property <string> value;
     in property <string> browse;
@@ -20,16 +15,14 @@ component PathRow inherits HorizontalLayout {
     spacing: 12px;
     VerticalLayout {
         alignment: center;
-        Text { text: caption; font-size: 12px; color: aero ? Aero.text2 : Palette.foreground.with-alpha(0.72); }
-        Text { text: value; overflow: elide; color: aero ? Aero.text : Palette.foreground; }
+        Text { text: caption; color: Aero.text2; }
+        Text { text: value; overflow: elide; color: Aero.text; }
     }
-    TButton { aero: aero; text: browse; clicked => { root.clicked(); } }
+    TButton { text: browse; clicked => { root.clicked(); } }
 }
 
 export component SetupWindow inherits Window {
     in property <bool> backdrop;
-    in property <bool> dark;
-    in-out property <bool> aero;
     in property <string> window-title;
     in property <string> heading;
     in property <string> sub;
@@ -41,7 +34,9 @@ export component SetupWindow inherits Window {
     in property <string> t-browse;
     in property <string> t-desk;
     in property <string> t-start;
-    in property <string> t-aero;
+    in property <string> t-min;
+    in property <string> t-max;
+    in property <string> t-close;
     in-out property <bool> desk: true;
     in-out property <bool> start: true;
     in property <string> msg-icon;    // Segoe Fluent Icons glyph
@@ -55,92 +50,80 @@ export component SetupWindow inherits Window {
     callback browse-vodka();
     callback primary();
     callback secondary();
-    callback theme-changed();
-
-    property <bool> d: dark && !aero;  // Aero is light-only
-    property <brush> fg: aero ? Aero.text : Palette.foreground;
-    property <brush> fg2: aero ? Aero.text2 : Palette.foreground.with-alpha(0.72);
+    callback drag();       // caption pressed: start moving the window
+    callback minimize();
+    callback close-window();
 
     title: window-title;
+    no-frame: true;  // our own Windows 7 frame
     icon: @image-url("../../assets/vi_logo_128.png");
     preferred-width: 560px;
     min-width: 560px;
     max-width: 560px;
-    background: backdrop ? transparent : (d ? #202020 : #f3f3f3);
-    default-font-family: aero ? "Segoe UI" : "Segoe UI Variable Text";
-    default-font-size: aero ? Aero.font-size : 14px;
+    background: backdrop ? transparent : #cdd0d4;
+    default-font-family: "Segoe UI";
+    default-font-size: Aero.font-size;
 
-    if aero: AeroGlass { backdrop: root.backdrop; width: 100%; height: 100%; }
+    AeroWindow {
+        title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-min: t-min; t-max: t-max; t-close: t-close;
+        drag => { root.drag(); } minimize => { root.minimize(); } close-window => { root.close-window(); }
 
-    VerticalLayout {
-        padding-left: aero ? 12px : 32px; padding-right: aero ? 12px : 32px;
-        padding-top: aero ? 12px : 28px; padding-bottom: aero ? 12px : 24px;
-        spacing: 12px;
-        HorizontalLayout {
-            spacing: 16px; padding-bottom: aero ? 0 : 12px; padding-left: aero ? 8px : 0;
-            Image { source: @image-url("../../assets/vi_logo_128.png"); width: aero ? 48px : 64px; height: aero ? 48px : 64px; }
+        VerticalLayout {
             VerticalLayout {
-                alignment: center;
-                Text { text: heading; font-family: aero ? "Segoe UI" : "Segoe UI Variable Display"; font-size: aero ? 20px : 26px; font-weight: aero ? 400 : 600; color: aero ? #1e395b : fg; }
-                Text { text: sub; wrap: word-wrap; color: aero ? #1e395b : fg2; }
-            }
-        }
-        // Aero: everything below sits on a white panel inside the glass frame
-        Rectangle {
-            if aero: AeroPanel { width: 100%; height: 100%; }
-            VerticalLayout {
-                VerticalLayout {
-                    padding: aero ? 16px : 0; spacing: 12px;
-                    if install-page: VerticalLayout {
-                        spacing: 12px;
-                        Card {
-                            dark: d; aero: aero;
-                            VerticalLayout {
-                                padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 12px;
-                                PathRow { aero: aero; caption: t-gamedir; value: game-dir; browse: t-browse; clicked => { root.browse-game(); } }
-                                Rectangle { height: 1px; background: aero ? #e5ebf0 : d ? #ffffff18 : #00000014; }
-                                PathRow { aero: aero; caption: t-vodka; value: vodka; browse: t-browse; clicked => { root.browse-vodka(); } }
-                            }
-                        }
-                        Card {
-                            dark: d; aero: aero;
-                            VerticalLayout {
-                                padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px; spacing: aero ? 8px : 4px;
-                                TCheck { aero: aero; text: t-desk; checked <=> root.desk; }
-                                TCheck { aero: aero; text: t-start; checked <=> root.start; }
-                                TCheck { aero: aero; text: t-aero; checked <=> root.aero; toggled => { root.theme-changed(); } }
-                            }
-                        }
+                padding: 16px; spacing: 12px;
+                HorizontalLayout {
+                    spacing: 16px; padding-bottom: 4px;
+                    Image { source: @image-url("../../assets/vi_logo_128.png"); width: 48px; height: 48px; }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: heading; font-size: 20px; color: #1e395b; }
+                        Text { text: sub; wrap: word-wrap; color: #1e395b; }
                     }
-                    if msg != "": Card {
-                        dark: d; aero: aero;
-                        HorizontalLayout {
-                            padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 14px;
-                            Text { text: msg-icon; font-family: "Segoe Fluent Icons"; font-size: 20px; color: aero ? Aero.instruction : Palette.accent-background; vertical-alignment: top; }
-                            Text { text: msg; wrap: word-wrap; color: fg; horizontal-stretch: 1; }
-                        }
-                    }
-                    if error != "": Rectangle {
-                        background: d ? #442726 : #fde7e9;
-                        border-radius: aero ? 3px : 8px;
-                        HorizontalLayout {
+                }
+                if install-page: VerticalLayout {
+                    spacing: 12px;
+                    Card {
+                        VerticalLayout {
                             padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 12px;
-                            Text { text: "\u{EA39}"; font-family: "Segoe Fluent Icons"; font-size: 16px; color: d ? #ff99a4 : #c42b1c; vertical-alignment: top; }
-                            Text { text: error; wrap: word-wrap; color: fg; horizontal-stretch: 1; }
+                            PathRow { caption: t-gamedir; value: game-dir; browse: t-browse; clicked => { root.browse-game(); } }
+                            Rectangle { height: 1px; background: #e5ebf0; }
+                            PathRow { caption: t-vodka; value: vodka; browse: t-browse; clicked => { root.browse-vodka(); } }
+                        }
+                    }
+                    Card {
+                        VerticalLayout {
+                            padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px; spacing: 8px;
+                            TCheck { text: t-desk; checked <=> root.desk; }
+                            TCheck { text: t-start; checked <=> root.start; }
                         }
                     }
                 }
-                // Buttons: Windows 7's grey command bar at the bottom of the panel in Aero
-                Rectangle {
-                    background: aero ? #f0f0f0 : transparent;
-                    border-bottom-left-radius: aero ? 4px : 0; border-bottom-right-radius: aero ? 4px : 0;
-                    if aero: Rectangle { y: 0; height: 1px; background: #dfdfdf; }
+                if msg != "": Card {
                     HorizontalLayout {
-                        alignment: end; spacing: 8px;
-                        padding-top: aero ? 10px : 12px; padding-bottom: aero ? 10px : 0; padding-right: aero ? 12px : 0;
-                        TButton { aero: aero; text: primary-text; primary: true; enabled: primary-enabled; clicked => { root.primary(); } }
-                        if secondary-visible: TButton { aero: aero; text: secondary-text; clicked => { root.secondary(); } }
+                        padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 14px;
+                        Text { text: msg-icon; font-family: "Segoe Fluent Icons"; font-size: 20px; color: Aero.instruction; vertical-alignment: top; }
+                        Text { text: msg; wrap: word-wrap; color: Aero.text; horizontal-stretch: 1; }
                     }
+                }
+                if error != "": Rectangle {
+                    background: #fde7e9;
+                    border-radius: 3px;
+                    HorizontalLayout {
+                        padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 12px;
+                        Text { text: "\u{EA39}"; font-family: "Segoe Fluent Icons"; font-size: 16px; color: #c42b1c; vertical-alignment: top; }
+                        Text { text: error; wrap: word-wrap; color: Aero.text; horizontal-stretch: 1; }
+                    }
+                }
+            }
+            // Buttons: Windows 7's grey command bar
+            Rectangle {
+                background: #f0f0f0;
+                Rectangle { y: 0; height: 1px; background: #dfdfdf; }
+                HorizontalLayout {
+                    alignment: end; spacing: 8px;
+                    padding-top: 10px; padding-bottom: 10px; padding-right: 12px;
+                    TButton { text: primary-text; primary: true; enabled: primary-enabled; clicked => { root.primary(); } }
+                    if secondary-visible: TButton { text: secondary-text; clicked => { root.secondary(); } }
                 }
             }
         }

@@ -1,67 +1,171 @@
-// Settings flyout above the tray (like Mullvad's), Fluent or Windows 7 Aero. Toggles apply at once.
-import { Palette } from "std-widgets.slint";
-import { Aero, AeroGlass, AeroPanel, TToggle } from "../../common/ui/theme.slint";
+// Launcher windows, Windows 7: settings flyout above the tray (like Mullvad's), task dialogs and the tray menu.
+import { Aero, AeroWindow, TButton, TToggle } from "../../common/ui/theme.slint";
 
 export component Flyout inherits Window {
-    in property <bool> backdrop;      // Mica / glass behind us: draw no solid background
-    in property <bool> dark;
+    in property <bool> backdrop;      // DWM is behind us: corners stay see-through
     in property <bool> running;
     in property <string> status;
     in property <string> t-discord;
     in property <string> t-discord2;
     in property <string> t-tray;
     in property <string> t-tray2;
-    in property <string> t-aero;
-    in property <string> t-aero2;
     in property <string> version;
     in-out property <bool> discord;
     in-out property <bool> tray;
-    in-out property <bool> aero;
     callback changed();
     callback dismiss();
-
-    property <bool> d: dark && !aero;  // Aero is light-only
-    property <brush> fg: aero ? Aero.text : Palette.foreground;
-    property <brush> fg2: aero ? Aero.text2 : Palette.foreground.with-alpha(0.72);
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     always-on-top: true;
     width: 360px;
-    background: backdrop ? transparent : (d ? #202020 : #f3f3f3);  // same as the setup
-    default-font-family: aero ? "Segoe UI" : "Segoe UI Variable Text";
-
-    if aero: AeroGlass { backdrop: root.backdrop; width: 100%; height: 100%; }
+    background: backdrop ? transparent : #cdd0d4;
+    default-font-family: "Segoe UI";
 
     FocusScope {
         key-pressed(e) => { if (e.text == Key.Escape) { root.dismiss(); return accept; } reject }
-        VerticalLayout {
-            padding: aero ? 10px : 16px; spacing: 4px;
-            HorizontalLayout {
-                spacing: 12px; padding-bottom: aero ? 8px : 12px; padding-left: aero ? 4px : 0;
-                Image { source: @image-url("../../assets/vi_logo_128.png"); width: 40px; height: 40px; }
-                VerticalLayout {
-                    alignment: center;
-                    Text { text: "Grand Theft Auto VI"; font-family: aero ? "Segoe UI" : "Segoe UI Variable Display"; font-size: aero ? 16px : 18px; font-weight: aero ? 400 : 600; color: aero ? #1e395b : fg; }
+        AeroWindow {
+            caption: false;
+            VerticalLayout {
+                padding: 12px; spacing: 6px;
+                HorizontalLayout {
+                    spacing: 12px; padding-bottom: 6px;
+                    Image { source: @image-url("../../assets/vi_logo_128.png"); width: 40px; height: 40px; }
+                    VerticalLayout {
+                        alignment: center;
+                        Text { text: "Grand Theft Auto VI"; font-size: 16px; color: #1e395b; }
+                        HorizontalLayout {
+                            spacing: 6px; alignment: start;
+                            Rectangle { y: 5px; width: 8px; height: 8px; border-radius: 4px; background: running ? #6ccb5f : #8a8a8a; }
+                            Text { text: status; font-size: 12px; color: #1e395b; }
+                        }
+                    }
+                }
+                TToggle { label: t-discord; caption: t-discord2; checked <=> discord; toggled => { root.changed(); } }
+                TToggle { label: t-tray; caption: t-tray2; checked <=> tray; toggled => { root.changed(); } }
+                Text { text: "FaithfulVI " + version; font-size: 12px; color: Aero.text2; }
+            }
+        }
+    }
+}
+
+// Windows 7 task dialog: blue main instruction, text, grey button bar. answer: 1 yes, 0 no, -1 closed.
+export component Dialog inherits Window {
+    in property <bool> backdrop;
+    in property <string> window-title;
+    in property <string> instruction;
+    in property <string> text;
+    in property <string> yes;
+    in property <string> no;           // empty: a single button
+    in property <bool> default-no;     // Enter and the blue outline go to No (for destructive questions)
+    in property <string> t-close;
+    callback answer(int);
+    callback drag();
+
+    title: window-title;
+    icon: @image-url("../../assets/vi_logo_128.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 440px;
+    background: backdrop ? transparent : #cdd0d4;
+    default-font-family: "Segoe UI";
+    default-font-size: Aero.font-size;
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.answer(root.no == "" ? 1 : -1); return accept; }
+            if (e.text == Key.Return) { root.answer(root.default-no && root.no != "" ? 0 : 1); return accept; }
+            reject
+        }
+        AeroWindow {
+            title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-close: t-close; minimizable: false;
+            drag => { root.drag(); } close-window => { root.answer(root.no == "" ? 1 : -1); }
+            VerticalLayout {
+                HorizontalLayout {
+                    padding: 16px; spacing: 12px;
+                    VerticalLayout { alignment: start; Image { source: @image-url("../../assets/vi_logo_128.png"); width: 32px; height: 32px; } }
+                    VerticalLayout {
+                        spacing: 10px;
+                        Text { text: instruction; font-size: 16px; color: Aero.instruction; wrap: word-wrap; }
+                        if root.text != "": Text { text: root.text; color: Aero.text; wrap: word-wrap; }
+                    }
+                }
+                Rectangle {
+                    background: #f0f0f0;
+                    Rectangle { y: 0; height: 1px; background: #dfdfdf; }
                     HorizontalLayout {
-                        spacing: 6px; alignment: start;
-                        Rectangle { y: 5px; width: 8px; height: 8px; border-radius: 4px; background: running ? #6ccb5f : #8a8a8a; }
-                        Text { text: status; font-size: 12px; color: aero ? #1e395b : fg2; }
+                        alignment: end; spacing: 8px;
+                        padding-top: 10px; padding-bottom: 10px; padding-right: 12px;
+                        TButton { text: yes; primary: !default-no || no == ""; clicked => { root.answer(1); } }
+                        if no != "": TButton { text: no; primary: default-no; clicked => { root.answer(0); } }
                     }
                 }
             }
-            // Aero: settings sit on a white panel inside the glass frame
+        }
+    }
+}
+
+// A Windows 7 menu item: text right of the icon gutter, blue rounded highlight on hover
+component MenuEntry inherits Rectangle {
+    in property <string> text;
+    callback activated();
+    height: 22px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.activated(); }
+    Rectangle {
+        x: 3px; width: parent.width - 6px;
+        border-radius: 3px;
+        border-width: t.has-hover ? 1px : 0;
+        border-color: #aeccf1;
+        background: t.has-hover ? @linear-gradient(180deg, #f3f8fe 0%, #e1ecfb 100%) : transparent;
+    }
+    HorizontalLayout {
+        padding-left: 33px; padding-right: 28px;
+        Text { text: root.text; color: Aero.text; vertical-alignment: center; }
+    }
+    t := TouchArea { clicked => { root.activated(); } }
+}
+
+// Tray right-click menu, drawn like a Windows 7 context menu. activated: 0 show/hide VODKA, 1 stop, 2 exit, 3 settings.
+export component TrayMenu inherits Window {
+    in property <bool> launcher-shown;
+    in property <string> t-show;
+    in property <string> t-hide;
+    in property <string> t-stop;
+    in property <string> t-exit;
+    in property <string> t-settings;
+    callback activated(int);
+    callback dismiss();
+
+    title: "Grand Theft Auto VI";
+    no-frame: true;
+    always-on-top: true;
+    background: #f0f0f0;
+    default-font-family: "Segoe UI";
+    default-font-size: Aero.font-size;
+    forward-focus: keys;
+
+    Rectangle { border-width: 1px; border-color: #979797; }
+    // icon gutter: grey line with a white one beside it
+    Rectangle { x: 28px; y: 2px; width: 1px; height: parent.height - 4px; background: #e2e3e3; }
+    Rectangle { x: 29px; y: 2px; width: 1px; height: parent.height - 4px; background: #ffffff; }
+
+    keys := FocusScope {
+        key-pressed(e) => { if (e.text == Key.Escape) { root.dismiss(); return accept; } reject }
+        VerticalLayout {
+            padding-top: 3px; padding-bottom: 3px;
+            MenuEntry { text: launcher-shown ? t-hide : t-show; activated => { root.activated(0); } }
+            MenuEntry { text: t-stop; activated => { root.activated(1); } }
+            MenuEntry { text: t-exit; activated => { root.activated(2); } }
             Rectangle {
-                if aero: AeroPanel { width: 100%; height: 100%; }
-                VerticalLayout {
-                    padding: aero ? 10px : 0; spacing: aero ? 6px : 4px;
-                    TToggle { aero: aero; dark: d; label: t-discord; caption: t-discord2; checked <=> discord; toggled => { root.changed(); } }
-                    TToggle { aero: aero; dark: d; label: t-tray; caption: t-tray2; checked <=> tray; toggled => { root.changed(); } }
-                    TToggle { aero: aero; dark: d; label: t-aero; caption: t-aero2; checked <=> aero; toggled => { root.changed(); } }
-                    Text { text: "FaithfulVI " + version; font-size: 12px; color: fg2; }
-                }
+                height: 7px;
+                Rectangle { x: 30px; y: 3px; width: parent.width - 32px; height: 1px; background: #e0e0e0; }
+                Rectangle { x: 30px; y: 4px; width: parent.width - 32px; height: 1px; background: #ffffff; }
             }
+            MenuEntry { text: t-settings; activated => { root.activated(3); } }
         }
     }
 }

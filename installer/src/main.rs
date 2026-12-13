@@ -128,6 +128,7 @@ fn main() {
     }
     let ui = SetupWindow::new().unwrap();
     ui.on_drag({ let w = ui.as_weak(); move || common::start_drag(&w.unwrap()) });
+    ui.on_resized({ let w = ui.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
     ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
     ui.on_close_window({ let w = ui.as_weak(); move || { let _ = w.unwrap().hide(); } });
     ui.set_window_title(t("FaithfulVI Setup", "FaithfulVI Kurulumu").into());
@@ -138,13 +139,12 @@ fn main() {
     ui.on_secondary({ let w = ui.as_weak(); move || { let _ = w.unwrap().hide(); } });
     if args.first().map(String::as_str) == Some("/uninstall") { uninstall_page(&ui) } else { install_page(&ui) }
 
-    // Glass, once Slint has made the native window
+    // Window styles and corners, once Slint has made the native window
     let _ = ui.show();
     let w = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(30), move || {
         let ui = w.unwrap();
         let Some(h) = common::hwnd(ui.window()) else { return };
-        ui.set_backdrop(common::backdrop(h));
         // Fixed-size dialog: no resize border
         use windows_sys::Win32::UI::WindowsAndMessaging::*;
         unsafe {
@@ -152,6 +152,7 @@ fn main() {
             SetWindowLongPtrW(h, GWL_STYLE, st & !(WS_THICKFRAME as isize));
             SetWindowPos(h, std::ptr::null_mut(), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
         }
+        common::round_corners(h);
     });
     let _ = slint::run_event_loop();
 }

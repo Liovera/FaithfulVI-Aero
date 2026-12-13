@@ -256,6 +256,7 @@ fn show_launcher(pl: &Playing) {
 // ---------- settings flyout ----------
 
 fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex<Shared>>, playing: &Rc<RefCell<Option<Playing>>>) {
+    f.on_resized({ let w = f.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
     f.set_t_discord(t("Discord activity", "Discord etkinliği").into());
     f.set_t_discord2(t("Show Grand Theft Auto VI on your Discord profile", "Discord profilinde Grand Theft Auto VI'yı göster").into());
     f.set_t_tray(t("Hide VODKA while playing", "Oynarken VODKA'yı gizle").into());
@@ -297,7 +298,7 @@ fn place_flyout(f: &Flyout) {
     let Some(h) = common::hwnd(f.window()) else { return };
     unsafe {
         tool_window(h);
-        f.set_backdrop(common::backdrop(h));  // Aero glass, like the setup
+        common::round_corners(h);
         // Bottom right of the work area, above the tray
         let mut area: RECT = std::mem::zeroed();
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut RECT as _, 0);

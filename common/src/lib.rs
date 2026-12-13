@@ -1,9 +1,8 @@
-//! Shared by PlayGTAVI.exe and the setup: language, settings, VODKA's config, message boxes, the Aero glass backdrop.
+//! Shared by PlayGTAVI.exe and the setup: language, settings, VODKA's config, message boxes, the Windows 7 frame helpers.
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::Graphics::Dwm::{DwmExtendFrameIntoClientArea, DwmSetWindowAttribute};
-use windows_sys::Win32::UI::Controls::MARGINS;
+use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
 
 pub const PRODUCT: &str = "FaithfulVI";
@@ -81,7 +80,7 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
     vodka_setting("larpExe").and_then(|e| Path::new(&e).parent().map(|p| p.join("mods")))
 }
 
-// ---------- window backdrop (Windows 11 22H2+): Aero-style glass ----------
+// ---------- our own Windows 7 frame ----------
 
 pub fn hwnd(w: &slint::Window) -> Option<HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -91,21 +90,29 @@ pub fn hwnd(w: &slint::Window) -> Option<HWND> {
     }
 }
 
-/// Blurred glass (acrylic) behind a frameless window, with rounded corners. True when the backdrop took,
-/// so the UI should draw its glass translucent.
-pub fn backdrop(h: HWND) -> bool {
+/// Rounded corners for our own Windows 7 frame (the frame is drawn opaque by the UI). Windows 11 rounds the window
+/// itself, antialiased and with its shadow; earlier Windows get a window region with the same corners, sized to the
+/// window: call again when its size changes.
+pub fn round_corners(h: HWND) {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
+    use windows_sys::Win32::UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::GetWindowRect};
     unsafe {
-        let set = |attr: u32, v: i32| DwmSetWindowAttribute(h, attr, &v as *const i32 as _, 4);
-        set(33, 2);  // rounded corners on a frameless window
-        // A frameless window keeps WS_SYSMENU: with the frame extended below, DWM would draw a close button
-        use windows_sys::Win32::UI::WindowsAndMessaging::*;
-        let st = GetWindowLongPtrW(h, GWL_STYLE);
-        SetWindowLongPtrW(h, GWL_STYLE, st & !((WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CAPTION) as isize));
-        if set(38, 3) != 0 { return false; }
-        let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
-        DwmExtendFrameIntoClientArea(h, &m);
-        true
+        let round = 2i32;  // DWMWCP_ROUND
+        if DwmSetWindowAttribute(h, 33, &round as *const i32 as _, 4) == 0 { return; }
+        let mut r = std::mem::zeroed();
+        if GetWindowRect(h, &mut r) == 0 { return; }
+        let d = (16 * GetDpiForWindow(h).max(96) / 96) as i32;  // 8 px radius, like the frame's drawn border
+        // The system owns the region once it's set
+        SetWindowRgn(h, CreateRoundRectRgn(0, 0, r.right - r.left + 1, r.bottom - r.top + 1, d, d), 1);
     }
+}
+
+/// `round_corners` once a size change has reached the native window (Slint resizes it a moment after its layout)
+pub fn round_corners_soon<C: slint::ComponentHandle + 'static>(c: &C) {
+    let w = c.as_weak();
+    slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
+        if let Some(h) = w.upgrade().and_then(|c| hwnd(c.window())) { round_corners(h); }
+    });
 }
 
 /// Our own caption was pressed: let Windows move the window (with snapping), like a press on a native caption.

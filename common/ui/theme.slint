@@ -75,6 +75,10 @@ export component AeroWindow inherits Rectangle {
     callback minimize();
     callback close-window();
 
+    callback resized();  // the window's size changed: earlier Windows need its corner region again
+    changed width => { root.resized(); }
+    changed height => { root.resized(); }
+
     background: @linear-gradient(180deg, #e9eaec 0%, #d6d8db 12%, #cdd0d4 55%, #c3c6ca 100%);
     border-radius: 8px;  // matches DWM's rounded corners
     border-width: 1px;

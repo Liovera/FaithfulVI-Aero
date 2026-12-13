@@ -30,6 +30,7 @@ pub fn ask(a: Ask, done: impl FnOnce(Option<bool>) + 'static) {
     d.set_default_no(a.default_no);
     d.set_t_close(t("Close", "Kapat").into());
     d.on_drag({ let w = d.as_weak(); move || common::start_drag(&w.unwrap()) });
+    d.on_resized({ let w = d.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
     // The closure holds the dialog until it's answered, then lets go of both
     let state = Cell::new(Some((d.clone_strong(), done)));
     d.on_answer(move |a| {
@@ -38,12 +39,12 @@ pub fn ask(a: Ask, done: impl FnOnce(Option<bool>) + 'static) {
         done(match a { 1 => Some(true), 0 => Some(false), _ => None });
     });
     let _ = d.show();
-    // Slint makes the native window on the next event loop turn: glass and position then
+    // Slint makes the native window on the next event loop turn: corners and position then
     let w = d.as_weak();
     slint::Timer::single_shot(Duration::from_millis(30), move || {
         let Some(d) = w.upgrade() else { return };
         let Some(h) = common::hwnd(d.window()) else { return };
-        d.set_backdrop(common::backdrop(h));
+        common::round_corners(h);
         unsafe {
             let mut area: RECT = std::mem::zeroed();
             SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut area as *mut RECT as _, 0);

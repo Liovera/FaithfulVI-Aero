@@ -2,7 +2,6 @@
 import { Aero, AeroWindow, TButton, TToggle } from "../../common/ui/theme.slint";
 
 export component Flyout inherits Window {
-    in property <bool> backdrop;      // DWM is behind us: corners stay see-through
     in property <bool> running;
     in property <string> status;
     in property <string> t-discord;
@@ -14,18 +13,20 @@ export component Flyout inherits Window {
     in-out property <bool> tray;
     callback changed();
     callback dismiss();
+    callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     always-on-top: true;
     width: 360px;
-    background: backdrop ? transparent : #cdd0d4;
+    background: #cdd0d4;  // under the frame's rounded corners, which Windows cuts off
     default-font-family: "Segoe UI";
 
     FocusScope {
         key-pressed(e) => { if (e.text == Key.Escape) { root.dismiss(); return accept; } reject }
         AeroWindow {
+            resized => { root.resized(); }
             caption: false;
             VerticalLayout {
                 padding: 12px; spacing: 6px;
@@ -52,7 +53,6 @@ export component Flyout inherits Window {
 
 // Windows 7 task dialog: blue main instruction, text, grey button bar. answer: 1 yes, 0 no, -1 closed.
 export component Dialog inherits Window {
-    in property <bool> backdrop;
     in property <string> window-title;
     in property <string> instruction;
     in property <string> text;
@@ -62,13 +62,14 @@ export component Dialog inherits Window {
     in property <string> t-close;
     callback answer(int);
     callback drag();
+    callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
 
     title: window-title;
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     always-on-top: true;
     width: 440px;
-    background: backdrop ? transparent : #cdd0d4;
+    background: #cdd0d4;  // under the frame's rounded corners, which Windows cuts off
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
@@ -80,6 +81,7 @@ export component Dialog inherits Window {
             reject
         }
         AeroWindow {
+            resized => { root.resized(); }
             title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-close: t-close; minimizable: false;
             drag => { root.drag(); } close-window => { root.answer(root.no == "" ? 1 : -1); }
             VerticalLayout {

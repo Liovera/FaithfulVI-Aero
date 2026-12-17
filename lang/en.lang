@@ -1,0 +1,85 @@
+# FaithfulVI English text: the reference every other language follows.
+#
+# To translate: copy this file to <code>.lang, where <code> is the two-letter ISO 639-1 code of the language
+# (de, fr, es, pt...), translate the text after each "=", and rebuild. The language is picked from the Windows
+# display language; the setup also takes /<code> (for example /de) to force one.
+#   - Keep the keys (left of "=") and the {placeholders} as they are.
+#   - \n is a line break.
+#   - A key left out falls back to English, so a partial translation still works.
+
+# ---------- PlayGTAVI.exe ----------
+play.already_running = Grand Theft Auto VI is already running.
+play.vodka_open_failed = Could not open the VODKA launcher:
+
+# Tray menu
+tray.show_launcher = Show FaithfulVI Launcher
+tray.hide_launcher = Hide FaithfulVI Launcher
+tray.stop_game = Stop game
+tray.exit_all = Exit game and launcher
+tray.settings = FaithfulVI settings…
+confirm.stop_game = Stop Grand Theft Auto VI?\nUnsaved progress will be lost.
+confirm.exit_all = Close Grand Theft Auto VI and the VODKA launcher?\nUnsaved progress will be lost.
+
+# Aero dialogs and window captions
+dialog.yes = Yes
+dialog.no = No
+dialog.ok = OK
+caption.minimize = Minimize
+caption.maximize = Maximize
+
+# Settings flyout
+flyout.discord = Discord activity
+flyout.discord_caption = Show Grand Theft Auto VI on your Discord profile
+flyout.tray = Hide VODKA while playing
+flyout.tray_caption = Keep the VODKA launcher in the tray until the game closes
+flyout.running = Running
+flyout.not_running = Not running
+
+# FVI Settings tab in the VODKA launcher (its toggles reuse the flyout texts)
+fvi.tab = FVI Settings
+fvi.logo = Outline logo
+fvi.logo_caption = The logo on the launcher, its window and the splash
+
+# Update check
+update.failed = The update couldn't be downloaded\nThe game starts with the current version.
+update.install_failed = The update couldn't be installed. The game starts with the current version.
+update.connecting = Connecting to FaithfulVI Services
+update.updating = Updating FaithfulVI Launcher...
+
+# ---------- Setup ----------
+setup.title = FaithfulVI Setup
+setup.cancel = Cancel
+setup.close = Close
+
+install.sub = Discord activity, the VI logo and a tidy tray for VODKA.
+install.game_folder = GTA VI game folder
+install.vodka = VODKA launcher
+install.browse = Browse…
+install.desktop_shortcut = Desktop shortcut
+install.start_shortcut = Start menu shortcut
+install.button = Install
+install.not_found = Not found. Choose {file}
+install.searching = Searching your drives for {file}…
+install.choose_file = Choose {file}.
+install.find_game = Find the GTA VI game ({file})
+install.game_filter = GTA VI game
+install.find_vodka = Find vodka-launcher.exe
+install.vodka_will_install = Not found. Setup installs it in {dir}
+install.vodka_installing = Downloading and installing VODKA…
+install.vodka_failed = VODKA couldn't be installed. Check your internet connection, or choose vodka-launcher.exe.
+install.done_sub = FaithfulVI is installed.
+install.ready = Ready to play
+install.no_shortcuts = No shortcuts were made. Start PlayGTAVI.exe in the game folder to play.
+# {place} is one of the three install.place_* texts below
+install.open_from = Open Grand Theft Auto VI from your {place}.
+install.place_both = desktop or Start menu
+install.place_desktop = desktop
+install.place_start = Start menu
+
+uninstall.heading = Remove launcher
+uninstall.body = This removes PlayGTAVI.exe and the title mod from the game folder and the Grand Theft Auto VI shortcuts. VODKA and the game stay as they are.
+uninstall.button = Remove
+uninstall.wipe_game = Uninstall game files
+uninstall.wipe_game_warn = Deletes the whole game folder, including any saves and mods inside it. This cannot be undone.
+uninstall.done_heading = Removed
+uninstall.done = FaithfulVI has been removed.

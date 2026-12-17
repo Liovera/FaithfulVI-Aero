@@ -8,7 +8,8 @@ use std::io::{Read, Write};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-const CLIENT_ID: &str = "1581096033423851522";
+// Rockstar's own Grand Theft Auto VI app (discord.com/games/1445160676522856458): Discord shows its name and cover art
+const CLIENT_ID: &str = "1445160676522856458";
 
 fn send(pipe: &mut File, op: u32, body: &Value) -> std::io::Result<()> {
     let b = serde_json::to_vec(body)?;
@@ -41,13 +42,19 @@ fn show(pid: u32, started: i64) -> Result<File, String> {
         "nonce": format!("{:x}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos()),
         "args": { "pid": pid, "activity": {
             // No "on PC" header: Discord only sets that platform line for its own integrations (Xbox, PlayStation)
-            "timestamps": { "start": started },  // game start, so the timer survives toggling
-            "assets": { "large_image": "vi_logo", "large_text": "Grand Theft Auto VI" }
+            "timestamps": { "start": started }  // game start, so the timer survives toggling
         }}
     })).map_err(e)?;
     let reply = recv(&mut pipe).map_err(e)?;
     if reply["evt"] == "ERROR" { return Err(format!("SET_ACTIVITY failed: {}", reply["data"]["message"])); }
     Ok(pipe)
+}
+
+/// False once Discord has closed its end of the pipe
+fn alive(pipe: &File) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    let n = std::ptr::null_mut();
+    unsafe { windows_sys::Win32::System::Pipes::PeekNamedPipe(pipe.as_raw_handle() as _, n, 0, n as _, n as _, n as _) != 0 }
 }
 
 /// Keeps the activity in step with the game and the Discord setting; retries every 15 s while Discord is closed
@@ -63,6 +70,8 @@ pub fn spawn(shared: Arc<Mutex<Shared>>) {
                     Err(_) => next_try = Instant::now() + Duration::from_secs(15),
                 },
                 (None, _, true) | (_, false, true) => { pipe = None; next_try = Instant::now(); }  // closing the pipe clears it
+                // Discord quit or restarted: drop the dead pipe so the activity comes back on its next start
+                (Some(_), true, true) if !alive(pipe.as_ref().unwrap()) => { pipe = None; next_try = Instant::now(); }
                 _ => {}
             }
             std::thread::sleep(Duration::from_millis(500));

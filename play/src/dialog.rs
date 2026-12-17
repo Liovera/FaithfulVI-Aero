@@ -28,7 +28,7 @@ pub fn ask(a: Ask, done: impl FnOnce(Option<bool>) + 'static) {
     d.set_yes(a.yes.into());
     d.set_no(a.no.into());
     d.set_default_no(a.default_no);
-    d.set_t_close(t("Close", "Kapat").into());
+    d.set_t_close(t("setup.close").into());
     d.on_drag({ let w = d.as_weak(); move || common::start_drag(&w.unwrap()) });
     d.on_resized({ let w = d.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
     // The closure holds the dialog until it's answered, then lets go of both

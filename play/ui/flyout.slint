@@ -1,5 +1,6 @@
 // Launcher windows, Windows 7: settings flyout above the tray (like Mullvad's), task dialogs and the tray menu.
 import { Aero, AeroWindow, TButton, TToggle } from "@aero";
+export { Updater, Splash } from "updater.slint";
 
 export component Flyout inherits Window {
     in property <bool> running;
@@ -11,6 +12,7 @@ export component Flyout inherits Window {
     in property <string> version;
     in-out property <bool> discord;
     in-out property <bool> tray;
+    in-out property <bool> dbk;  // not shown here: set from the launcher's FVI Settings tab, saved with the rest
     callback changed();
     callback dismiss();
     callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
@@ -131,9 +133,10 @@ component MenuEntry inherits Rectangle {
     t := TouchArea { clicked => { root.activated(); } }
 }
 
-// Tray right-click menu, drawn like a Windows 7 context menu. activated: 0 show/hide VODKA, 1 stop, 2 exit, 3 settings.
+// Tray right-click menu, drawn like a Windows 7 context menu. activated: 0 show/hide the launcher, 1 stop, 2 exit, 3 settings.
 export component TrayMenu inherits Window {
     in property <bool> launcher-shown;
+    in property <bool> game: true;  // false before the game runs (auto play): no stop or exit
     in property <string> t-show;
     in property <string> t-hide;
     in property <string> t-stop;
@@ -160,8 +163,8 @@ export component TrayMenu inherits Window {
         VerticalLayout {
             padding-top: 3px; padding-bottom: 3px;
             MenuEntry { text: launcher-shown ? t-hide : t-show; activated => { root.activated(0); } }
-            MenuEntry { text: t-stop; activated => { root.activated(1); } }
-            MenuEntry { text: t-exit; activated => { root.activated(2); } }
+            if game: MenuEntry { text: t-stop; activated => { root.activated(1); } }
+            if game: MenuEntry { text: t-exit; activated => { root.activated(2); } }
             Rectangle {
                 height: 7px;
                 Rectangle { x: 30px; y: 3px; width: parent.width - 32px; height: 1px; background: #e0e0e0; }

@@ -1,8 +1,6 @@
 //! Shared by PlayGTAVI.exe and the setup: language, settings, VODKA's config, message boxes, the Windows 7 frame helpers.
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use windows_sys::Win32::Foundation::HWND;
-use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 use windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW;
 
 pub const PRODUCT: &str = "FaithfulVI";
@@ -80,57 +78,6 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
     vodka_setting("larpExe").and_then(|e| Path::new(&e).parent().map(|p| p.join("mods")))
 }
 
-// ---------- our own Windows 7 frame ----------
+// ---------- our own Windows 7 frame: GlassLab's ----------
 
-pub fn hwnd(w: &slint::Window) -> Option<HWND> {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    match w.window_handle().window_handle().ok()?.as_raw() {
-        RawWindowHandle::Win32(h) => Some(h.hwnd.get() as HWND),
-        _ => None,
-    }
-}
-
-/// Rounded corners for our own Windows 7 frame (the frame is drawn opaque by the UI). Windows 11 rounds the window
-/// itself, antialiased and with its shadow; earlier Windows get a window region with the same corners, sized to the
-/// window: call again when its size changes.
-pub fn round_corners(h: HWND) {
-    use windows_sys::Win32::Graphics::Gdi::{CreateRoundRectRgn, SetWindowRgn};
-    use windows_sys::Win32::UI::{HiDpi::GetDpiForWindow, WindowsAndMessaging::GetWindowRect};
-    unsafe {
-        let round = 2i32;  // DWMWCP_ROUND
-        if DwmSetWindowAttribute(h, 33, &round as *const i32 as _, 4) == 0 { return; }
-        let mut r = std::mem::zeroed();
-        if GetWindowRect(h, &mut r) == 0 { return; }
-        let d = (16 * GetDpiForWindow(h).max(96) / 96) as i32;  // 8 px radius, like the frame's drawn border
-        // The system owns the region once it's set
-        SetWindowRgn(h, CreateRoundRectRgn(0, 0, r.right - r.left + 1, r.bottom - r.top + 1, d, d), 1);
-    }
-}
-
-/// `round_corners` once a size change has reached the native window (Slint resizes it a moment after its layout)
-pub fn round_corners_soon<C: slint::ComponentHandle + 'static>(c: &C) {
-    let w = c.as_weak();
-    slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
-        if let Some(h) = w.upgrade().and_then(|c| hwnd(c.window())) { round_corners(h); }
-    });
-}
-
-/// Our own caption was pressed: let Windows move the window (with snapping), like a press on a native caption.
-/// Runs after the press is handled. Slint never sees the release once Windows runs the move, so its grab is ended
-/// first, or every later click would go to the caption.
-pub fn start_drag<C: slint::ComponentHandle + 'static>(c: &C) {
-    let w = c.as_weak();
-    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-        let Some(c) = w.upgrade() else { return };
-        let Some(h) = hwnd(c.window()) else { return };
-        c.window().dispatch_event(slint::platform::WindowEvent::PointerReleased {
-            position: slint::LogicalPosition::new(0.0, 0.0), button: slint::platform::PointerEventButton::Left });
-        use windows_sys::Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::ReleaseCapture, WindowsAndMessaging::*}};
-        unsafe {
-            let mut p = POINT { x: 0, y: 0 };
-            GetCursorPos(&mut p);
-            ReleaseCapture();
-            PostMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, ((p.y as isize & 0xFFFF) << 16) | (p.x as isize & 0xFFFF));
-        }
-    });
-}
+pub use glass_lab::{glass, hwnd, round_corners, round_corners_soon, start_drag};

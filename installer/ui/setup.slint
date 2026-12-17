@@ -1,5 +1,5 @@
 // Setup and uninstaller window, Windows 7: standard frame and caption, white content, grey button bar
-import { Aero, AeroWindow, TButton, TCheck } from "../../common/ui/theme.slint";
+import { Aero, AeroWindow, TButton, TCheck } from "@aero";
 
 component Card inherits Rectangle {
     border-color: #d5dfe5;
@@ -60,7 +60,7 @@ export component SetupWindow inherits Window {
     preferred-width: 560px;
     min-width: 560px;
     max-width: 560px;
-    background: #cdd0d4;  // under the frame's rounded corners, which Windows cuts off
+    background: transparent;  // the glass frame shows the blurred desktop through
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
 
@@ -71,7 +71,7 @@ export component SetupWindow inherits Window {
 
         VerticalLayout {
             VerticalLayout {
-                padding: 16px; spacing: 12px;
+                padding: 11px; spacing: 11px;  // the UX guide: 11 px margins, 11 between unrelated controls
                 HorizontalLayout {
                     spacing: 16px; padding-bottom: 4px;
                     Image { source: @image-url("../../assets/vi_logo_128.png"); width: 48px; height: 48px; }
@@ -82,7 +82,7 @@ export component SetupWindow inherits Window {
                     }
                 }
                 if install-page: VerticalLayout {
-                    spacing: 12px;
+                    spacing: 11px;
                     Card {
                         VerticalLayout {
                             padding-left: 16px; padding-right: 16px; padding-top: 12px; padding-bottom: 12px; spacing: 12px;
@@ -93,7 +93,7 @@ export component SetupWindow inherits Window {
                     }
                     Card {
                         VerticalLayout {
-                            padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px; spacing: 8px;
+                            padding-left: 16px; padding-right: 16px; padding-top: 10px; padding-bottom: 10px; spacing: 7px;
                             TCheck { text: t-desk; checked <=> root.desk; }
                             TCheck { text: t-start; checked <=> root.start; }
                         }
@@ -121,8 +121,8 @@ export component SetupWindow inherits Window {
                 background: #f0f0f0;
                 Rectangle { y: 0; height: 1px; background: #dfdfdf; }
                 HorizontalLayout {
-                    alignment: end; spacing: 8px;
-                    padding-top: 10px; padding-bottom: 10px; padding-right: 12px;
+                    alignment: end; spacing: 7px;  // the UX guide: 7 px between buttons, 11 px margins
+                    padding: 11px;
                     TButton { text: primary-text; primary: true; enabled: primary-enabled; clicked => { root.primary(); } }
                     if secondary-visible: TButton { text: secondary-text; clicked => { root.secondary(); } }
                 }

@@ -1,5 +1,7 @@
 fn main() {
-    slint_build::compile_with_config("ui/setup.slint", slint_build::CompilerConfiguration::new().with_style("fluent".into()))
+    slint_build::compile_with_config("ui/setup.slint", slint_build::CompilerConfiguration::new().with_style("fluent".into())
+        // "@aero": GlassLab's widgets
+        .with_library_paths([("aero".into(), std::env::var("DEP_GLASS_LAB_UI").unwrap().into())].into()))
         .expect("setup.slint failed to compile");
     let mut res = winresource::WindowsResource::new();
     res.set_icon_with_id("../assets/VI_logo.ico", "1")

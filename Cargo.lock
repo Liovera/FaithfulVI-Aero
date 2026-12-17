@@ -7,6 +7,7 @@ name = "PlayGTAVI"
 version = "2.2.1"
 dependencies = [
  "common",
+ "glass_lab",
  "raw-window-handle",
  "serde_json",
  "slint",
@@ -869,7 +870,7 @@ dependencies = [
 name = "common"
 version = "2.2.1"
 dependencies = [
- "raw-window-handle",
+ "glass_lab",
  "serde_json",
  "slint",
  "windows-sys 0.59.0",
@@ -1730,6 +1731,16 @@ dependencies = [
  "khronos_api",
  "log",
  "xml-rs",
+]
+
+[[package]]
+name = "glass_lab"
+version = "0.1.0"
+source = "git+https://github.com/Liovera/GlassLab#c4d89f5ab83867e6491c7648c85df9a8138a7402"
+dependencies = [
+ "raw-window-handle",
+ "slint",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2606,6 +2617,7 @@ name = "installer"
 version = "2.2.1"
 dependencies = [
  "common",
+ "glass_lab",
  "rfd",
  "serde_json",
  "slint",

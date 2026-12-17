@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 common = { path = "../common" }
+glass_lab = { git = "https://github.com/Liovera/GlassLab" }  # for DEP_GLASS_LAB_UI in build.rs
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 raw-window-handle = "0.6"
 tray-icon = "0.28"

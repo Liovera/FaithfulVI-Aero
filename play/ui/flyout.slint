@@ -1,5 +1,5 @@
 // Launcher windows, Windows 7: settings flyout above the tray (like Mullvad's), task dialogs and the tray menu.
-import { Aero, AeroWindow, TButton, TToggle } from "../../common/ui/theme.slint";
+import { Aero, AeroWindow, TButton, TToggle } from "@aero";
 
 export component Flyout inherits Window {
     in property <bool> running;
@@ -20,7 +20,7 @@ export component Flyout inherits Window {
     no-frame: true;
     always-on-top: true;
     width: 360px;
-    background: #cdd0d4;  // under the frame's rounded corners, which Windows cuts off
+    background: transparent;  // the glass frame shows the blurred desktop through
     default-font-family: "Segoe UI";
 
     FocusScope {
@@ -29,7 +29,7 @@ export component Flyout inherits Window {
             resized => { root.resized(); }
             caption: false;
             VerticalLayout {
-                padding: 12px; spacing: 6px;
+                padding: 11px; spacing: 7px;  // the UX guide: 11 px margins, 7 between related controls
                 HorizontalLayout {
                     spacing: 12px; padding-bottom: 6px;
                     Image { source: @image-url("../../assets/vi_logo_128.png"); width: 40px; height: 40px; }
@@ -69,7 +69,7 @@ export component Dialog inherits Window {
     no-frame: true;
     always-on-top: true;
     width: 440px;
-    background: #cdd0d4;  // under the frame's rounded corners, which Windows cuts off
+    background: transparent;  // the glass frame shows the blurred desktop through
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
@@ -86,10 +86,10 @@ export component Dialog inherits Window {
             drag => { root.drag(); } close-window => { root.answer(root.no == "" ? 1 : -1); }
             VerticalLayout {
                 HorizontalLayout {
-                    padding: 16px; spacing: 12px;
+                    padding: 11px; spacing: 11px;  // the UX guide: 11 px margins
                     VerticalLayout { alignment: start; Image { source: @image-url("../../assets/vi_logo_128.png"); width: 32px; height: 32px; } }
                     VerticalLayout {
-                        spacing: 10px;
+                        spacing: 7px;
                         Text { text: instruction; font-size: 16px; color: Aero.instruction; wrap: word-wrap; }
                         if root.text != "": Text { text: root.text; color: Aero.text; wrap: word-wrap; }
                     }
@@ -98,8 +98,8 @@ export component Dialog inherits Window {
                     background: #f0f0f0;
                     Rectangle { y: 0; height: 1px; background: #dfdfdf; }
                     HorizontalLayout {
-                        alignment: end; spacing: 8px;
-                        padding-top: 10px; padding-bottom: 10px; padding-right: 12px;
+                        alignment: end; spacing: 7px;  // the UX guide: 7 px between buttons, 11 px margins
+                        padding: 11px;
                         TButton { text: yes; primary: !default-no || no == ""; clicked => { root.answer(1); } }
                         if no != "": TButton { text: no; primary: default-no; clicked => { root.answer(0); } }
                     }

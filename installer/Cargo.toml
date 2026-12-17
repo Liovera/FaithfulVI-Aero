@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 common = { path = "../common" }
+glass_lab = { git = "https://github.com/Liovera/GlassLab" }  # for DEP_GLASS_LAB_UI in build.rs
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 serde_json = "1"
 winreg = "0.56"

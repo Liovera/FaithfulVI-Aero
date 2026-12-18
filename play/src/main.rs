@@ -261,21 +261,14 @@ fn setup_splash(s: &Splash, closed: &Rc<Cell<bool>>) {
     s.set_dbk(Settings::load().dbk_logo);
     s.set_t_min(t("caption.minimize").into());
     s.set_t_close(t("setup.close").into());
-    std::mem::forget(common::own_glass!(s));  // GlassLab's glass, kept running as long as the splash (draws only while shown)
+    let glass = common::own_glass!(s);
+    // Frameless: dragging the background moves the window, as a title bar would, its glass drawn all the way
+    s.on_drag(glass.dragger());
+    std::mem::forget(glass);  // kept running as long as the splash (draws only while shown)
     let w = s.as_weak();
     s.on_minimize(move || w.unwrap().window().set_minimized(true));
     let (w, c) = (s.as_weak(), closed.clone());
     s.on_close_clicked(move || { c.set(true); let _ = w.unwrap().hide(); });
-    // Frameless: dragging the background moves the window, as a title bar would
-    let w = s.as_weak();
-    s.on_drag(move || {
-        if let Some(h) = common::hwnd(w.unwrap().window()) {
-            unsafe {
-                windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
-                SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, 0);
-            }
-        }
-    });
 }
 
 /// Auto play: hides the launcher's window the moment Windows shows it. On a thread of its own, so a busy UI thread

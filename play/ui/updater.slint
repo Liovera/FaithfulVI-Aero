@@ -91,6 +91,7 @@ export component Updater inherits Window {
     in property <length> backdrop-height;
     callback close-clicked();
     callback minimize();
+    callback drag();  // the background pressed: GlassLab moves the window, its glass drawn all the way
 
     title: "FaithfulVI Launcher";
     icon: dbk ? @image-url("../../assets/dbk_logo_outline_256.png") : @image-url("../../assets/vi_logo_outline_256.png");  // the icon VODKA's launcher window gets (main.rs)
@@ -104,6 +105,9 @@ export component Updater inherits Window {
     AeroFrame {
         backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
         backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+    }
+    TouchArea {
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } }
     }
 
     if root.dbk: ShineLogo {

@@ -120,7 +120,8 @@ fn show<T: Send + 'static>(job: impl FnOnce(&Win) -> T + Send + 'static) -> Opti
     });
     show_centered(&ui);
     // GlassLab's Figma glass, drawn from what's behind the window (kept until the window closes)
-    let _glass = common::own_glass!(&ui);
+    let glass = common::own_glass!(&ui);
+    ui.on_drag(glass.dragger());
     // Slint sets only the small icon, so the taskbar would show the exe's: give it the outline logo at both sizes
     let w = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {

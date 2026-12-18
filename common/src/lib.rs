@@ -136,4 +136,4 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
 
 // ---------- our own Windows 7 frame: GlassLab's ----------
 
-pub use glass_lab::{glass, hwnd, round_corners, round_corners_soon, start_drag};
+pub use glass_lab::{glass, hwnd, own_glass, round_corners, round_corners_soon, start_drag};

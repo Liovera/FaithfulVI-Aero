@@ -4,6 +4,9 @@
 # The version comes from Cargo.toml ([workspace.package] version).
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+# The Aero frame, widgets and glass live in GlassLab: take its latest pushed version, so changes there come along
+cargo update -p glass_lab
+if ($LASTEXITCODE) { throw "cargo couldn't update GlassLab ($LASTEXITCODE)" }
 # The setup embeds the other two, so they go first
 cargo build --release -p faithfulvi_title -p PlayGTAVI
 if ($LASTEXITCODE) { throw "cargo failed on the launcher ($LASTEXITCODE)" }

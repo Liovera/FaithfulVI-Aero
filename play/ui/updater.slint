@@ -1,15 +1,17 @@
 // The update window and the game-starting splash, laid out after Rockstar's launcher (measured from its screenshots).
+import { AeroFrame, CaptionButtons, TProgress } from "@aero";
 
 // The outline VI logo with a shine sweeping top-left to bottom-right: 0.8 s every 2.5 s, first one 0.85 s in, easing in
 component ShineLogo inherits Image {
     in property <bool> dbk;
     in property <color> base: #5e5e5e;
+    in property <color> shine: #cfcfcf;
     property <float> u: (mod(animation-tick() / 1ms + 1650, 2500)) / 800;
     property <float> p: u < 1 ? -0.3 + 1.6 * u * u : 2;
     property <float> a: p - 0.15;
     property <float> b: p + 0.15;
     source: dbk ? @image-url("../../assets/dbk_logo_outline.svg") : @image-url("../../assets/vi_logo_outline.png");
-    colorize: @linear-gradient(127deg, base 0%, base a * 100%, #cfcfcf p * 100%, base b * 100%, base 100%);
+    colorize: @linear-gradient(127deg, base 0%, base a * 100%, shine p * 100%, base b * 100%, base 100%);
 }
 
 // A 30×30 caption button of the splash: glyph #8d8e92; on hover a black box (rose for close) with a light glyph
@@ -73,21 +75,45 @@ export component Updater inherits Window {
     in property <bool> updating;   // the progress bar shows only while updating, not while connecting
     in property <float> progress;  // 0..1
     in property <bool> dbk;
+    in property <string> t-min;
+    in property <string> t-max;
+    in property <string> t-close;
+    in property <image> backdrop;  // GlassLab's own glass: what's behind, refracted and frosted (own_glass)
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
     callback close-clicked();
+    callback minimize();
 
     title: "FaithfulVI Launcher";
     icon: dbk ? @image-url("../../assets/dbk_logo_outline_256.png") : @image-url("../../assets/vi_logo_outline_256.png");  // the icon VODKA's launcher window gets (main.rs)
     no-frame: true;
     width: 500px;
     height: 400px;
-    background: #000000;
+    background: transparent;  // the glass's rounded corners
     default-font-family: "Segoe UI";
 
-    ShineLogo {
-        dbk: root.dbk;
+    // GlassLab's frame and Figma glass in place of the black
+    AeroFrame {
+        backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+    }
+
+    if root.dbk: ShineLogo {
+        dbk: true;
         x: (parent.width - self.width) / 2;
         y: 145px;
         height: 86px;
+    }
+    // Our VI logo; its letters fill 70 % of the square image, so 123 px makes them the outline logo's 86 px, kept
+    // where its centre was (y 188). Over it the letters' contour, seen only where the shine passes.
+    if !root.dbk: Rectangle {
+        width: 123px; height: 123px;
+        x: (parent.width - self.width) / 2;
+        y: 188px - 0.558 * self.height;  // the letters' centre is 55.8 % down the image
+        Image { source: @image-url("../../assets/vi_logo.png"); width: 100%; height: 100%; }
+        ShineLogo { source: @image-url("../../assets/vi_logo_contour.svg"); base: transparent; shine: #ffffff; width: 100%; height: 100%; }
     }
 
     Text {
@@ -100,30 +126,16 @@ export component Updater inherits Window {
         font-weight: 700;
     }
 
-    if updating: Rectangle {
+    if updating: TProgress {  // GlassLab's Windows 7 progress bar, where the pink one was
         x: 86px; y: 294px; width: 328px; height: 20px;
-        border-radius: 4px;
-        background: #1d1f2c;
-        Rectangle {
-            x: 2px; y: 2px; height: 16px;
-            width: (parent.width - 4px) * clamp(root.progress, 0, 1);
-            border-radius: 3px;
-            background: #ff1a9c;  // launcher pink (skin.rs)
-        }
+        progress: root.progress;
     }
 
-    close := TouchArea {
-        x: 472px; y: 4px; width: 25px; height: 25px;
-        mouse-cursor: pointer;
-        clicked => { root.close-clicked(); }
-        Rectangle { border-radius: 4px; background: close.has-hover ? #a0394c : transparent; }
-        Path {
-            x: 6px; y: 6px; width: 13px; height: 13px;
-            viewbox-width: 13; viewbox-height: 13;
-            commands: "M 1 1 L 12 12 M 12 1 L 1 12";
-            stroke-line-cap: square;
-            stroke: close.has-hover ? #d4bdd1 : #ffffff;
-            stroke-width: 2px;
-        }
+    CaptionButtons {
+        x: parent.width - self.width - 7phx; y: 0;
+        minimizable: true;  // maximize shows, disabled: the window has a fixed size
+        t-min: root.t-min; t-max: root.t-max; t-close: root.t-close;
+        minimize => { root.minimize(); }
+        close-window => { root.close-clicked(); }
     }
 }

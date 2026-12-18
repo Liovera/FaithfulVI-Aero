@@ -105,7 +105,7 @@ The setup is written to `dist\FaithfulVI Aero Setup <version>.exe`, with PlayGTA
 | `play` | PlayGTAVI.exe: launcher, tray, flyout, Discord, updates |
 | `title_mod` | the VODKA title and logo mod |
 | `installer` | setup and uninstaller |
-| `common` | shared settings and VODKA config reading; the Aero frame and widgets come from [GlassLab](https://github.com/Liovera/GlassLab) |
+| `common` | shared text loading, settings, VODKA config reading and update downloads; the Aero frame and widgets come from [GlassLab](https://github.com/Liovera/GlassLab) |
 | `lang` | the program's text, one `<code>.lang` file per language |
 | `assets` | icons |
 | `legacy-1.0.2` | the original C#, C and PowerShell version, for reference |

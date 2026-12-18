@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 960" width="960" height="960">
+  <!-- The contour of vi_logo.png's letters, on its 960 px grid (edges measured from its opaque pixels): lies over the logo for the updater's shine -->
+  <g fill="none" stroke="#ffffff" stroke-width="12" stroke-linejoin="miter" stroke-miterlimit="10">
+    <path d="M23 201 L273 201 L345 361 L417 201 L660 201 L345 872 Z"/>
+    <path d="M660 200 L906 200 L906 871 L660 871 Z"/>
+  </g>
+</svg>

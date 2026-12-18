@@ -104,6 +104,10 @@ fn show<T: Send + 'static>(job: impl FnOnce(&Win) -> T + Send + 'static) -> Opti
     let ui = crate::Updater::new().unwrap();
     ui.set_text(t("update.connecting").into());
     ui.set_dbk(common::Settings::load().dbk_logo);
+    ui.set_t_min(t("caption.minimize").into());
+    ui.set_t_max(t("caption.maximize").into());
+    ui.set_t_close(t("setup.close").into());
+    ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
     let cancel = Arc::new(AtomicBool::new(false));
     let c = cancel.clone();
     ui.on_close_clicked(move || { c.store(true, Ordering::Relaxed); let _ = slint::quit_event_loop(); });
@@ -116,6 +120,11 @@ fn show<T: Send + 'static>(job: impl FnOnce(&Win) -> T + Send + 'static) -> Opti
         r
     });
     show_centered(&ui);
+    // GlassLab's Figma glass, drawn from what's behind the window (kept until the window closes)
+    let _glass = common::own_glass(&ui, |u, img, [x, y, w, h]| {
+        u.set_backdrop(img);
+        u.set_backdrop_x(x); u.set_backdrop_y(y); u.set_backdrop_width(w); u.set_backdrop_height(h);
+    });
     // Slint sets only the small icon, so the taskbar would show the exe's: give it the outline logo at both sizes
     let w = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {

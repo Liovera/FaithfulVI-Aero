@@ -194,6 +194,7 @@ fn main() {
 
     // Window styles and corners, once Slint has made the native window
     let _ = ui.show();
+    let _glass = common::own_glass!(&ui);  // GlassLab's glass, for as long as the window
     let w = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(30), move || {
         let ui = w.unwrap();

@@ -31,10 +31,10 @@ pub fn ask(a: Ask, done: impl FnOnce(Option<bool>) + 'static) {
     d.set_t_close(t("setup.close").into());
     d.on_drag({ let w = d.as_weak(); move || common::start_drag(&w.unwrap()) });
     d.on_resized({ let w = d.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
-    // The closure holds the dialog until it's answered, then lets go of both
-    let state = Cell::new(Some((d.clone_strong(), done)));
+    // The closure holds the dialog and its GlassLab glass until it's answered, then lets go of them
+    let state = Cell::new(Some((d.clone_strong(), done, common::own_glass!(&d))));
     d.on_answer(move |a| {
-        let Some((d, done)) = state.take() else { return };
+        let Some((d, done, _glass)) = state.take() else { return };
         let _ = d.hide();
         done(match a { 1 => Some(true), 0 => Some(false), _ => None });
     });

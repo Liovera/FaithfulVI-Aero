@@ -259,10 +259,11 @@ fn split(s: &str) -> (&str, &str) { s.split_once('\n').unwrap_or((s, "")) }
 
 fn setup_splash(s: &Splash, closed: &Rc<Cell<bool>>) {
     s.set_dbk(Settings::load().dbk_logo);
+    s.set_t_min(t("caption.minimize").into());
+    s.set_t_close(t("setup.close").into());
+    std::mem::forget(common::own_glass!(s));  // GlassLab's glass, kept running as long as the splash (draws only while shown)
     let w = s.as_weak();
     s.on_minimize(move || w.unwrap().window().set_minimized(true));
-    let w = s.as_weak();
-    s.on_maximize(move || { let s = w.unwrap(); s.window().set_maximized(!s.window().is_maximized()); });
     let (w, c) = (s.as_weak(), closed.clone());
     s.on_close_clicked(move || { c.set(true); let _ = w.unwrap().hide(); });
     // Frameless: dragging the background moves the window, as a title bar would
@@ -427,6 +428,7 @@ fn show_launcher(pl: &Playing) {
 
 fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex<Shared>>, playing: &Rc<RefCell<Option<Playing>>>) {
     f.on_resized({ let w = f.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
+    std::mem::forget(common::own_glass!(f));  // GlassLab's glass, kept running as long as the flyout (draws only while shown)
     f.set_t_discord(t("flyout.discord").into());
     f.set_t_discord2(t("flyout.discord_caption").into());
     f.set_t_tray(t("flyout.tray").into());

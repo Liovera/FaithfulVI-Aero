@@ -16,18 +16,25 @@ export component Flyout inherits Window {
     callback changed();
     callback dismiss();
     callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
+    in property <image> backdrop;  // GlassLab's glass, drawn by own_glass (Rust)
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     always-on-top: true;
     width: 360px;
-    background: transparent;  // the glass frame shows the blurred desktop through
+    background: transparent;  // the glass frame's rounded corners
     default-font-family: "Segoe UI";
 
     FocusScope {
         key-pressed(e) => { if (e.text == Key.Escape) { root.dismiss(); return accept; } reject }
         AeroWindow {
+            backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
             resized => { root.resized(); }
             caption: false;
             VerticalLayout {
@@ -65,13 +72,18 @@ export component Dialog inherits Window {
     callback answer(int);
     callback drag();
     callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
+    in property <image> backdrop;  // GlassLab's glass, drawn by own_glass (Rust)
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
 
     title: window-title;
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     always-on-top: true;
     width: 440px;
-    background: transparent;  // the glass frame shows the blurred desktop through
+    background: transparent;  // the glass frame's rounded corners
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
@@ -83,6 +95,8 @@ export component Dialog inherits Window {
             reject
         }
         AeroWindow {
+            backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
             resized => { root.resized(); }
             title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-close: t-close; minimizable: false;
             drag => { root.drag(); } close-window => { root.answer(root.no == "" ? 1 : -1); }

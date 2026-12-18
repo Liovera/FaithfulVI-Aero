@@ -70,7 +70,7 @@ The setup and the settings flyout are drawn as Windows 7 windows: their own capt
 3. Run it. It finds your game folder and VODKA launcher from VODKA's settings, or you can browse for them. No VODKA on this PC? Setup downloads its latest release into `C:\Program Files\vodka-win64` (Windows asks for admin permission).
 4. Play from the **Grand Theft Auto VI** shortcut.
 
-**Requirements:** Windows 10 1803 or newer (Windows 11 for the Mica and glass effects), and VODKA.
+**Requirements:** Windows 10 1803 or newer (Windows 11 for the rounded corners), and VODKA.
 
 Installing FaithfulVI Aero replaces FaithfulVI if it is installed, and the other way round; your settings are kept.
 
@@ -105,7 +105,7 @@ The setup is written to `dist\FaithfulVI Aero Setup <version>.exe`, with PlayGTA
 | `play` | PlayGTAVI.exe: launcher, tray, flyout, Discord, updates |
 | `title_mod` | the VODKA title and logo mod |
 | `installer` | setup and uninstaller |
-| `common` | shared text loading, settings, VODKA config reading and update downloads; the Aero frame and widgets come from [GlassLab](https://github.com/Liovera/GlassLab) |
+| `common` | shared text loading, settings, VODKA config reading and update downloads; the Aero frame, its Figma glass and the widgets come from [GlassLab](https://github.com/Liovera/GlassLab) |
 | `lang` | the program's text, one `<code>.lang` file per language |
 | `assets` | icons |
 | `legacy-1.0.2` | the original C#, C and PowerShell version, for reference |

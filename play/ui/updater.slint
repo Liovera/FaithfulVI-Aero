@@ -1,7 +1,8 @@
-// The update window and the game-starting splash, laid out after Rockstar's launcher (measured from its screenshots).
-import { AeroFrame, CaptionButtons, TProgress } from "@aero";
+// The update window and the game-starting splash: Rockstar's launcher layouts (measured from its screenshots), drawn
+// in GlassLab's Aero: its frame and Figma glass, Windows 7's caption buttons, text on glass and progress bar.
+import { AeroFrame, CaptionButtons, GlassText, TProgress } from "@aero";
 
-// The outline VI logo with a shine sweeping top-left to bottom-right: 0.8 s every 2.5 s, first one 0.85 s in, easing in
+// An outline logo with a shine sweeping top-left to bottom-right: 0.8 s every 2.5 s, first one 0.85 s in, easing in
 component ShineLogo inherits Image {
     in property <bool> dbk;
     in property <color> base: #5e5e5e;
@@ -14,59 +15,65 @@ component ShineLogo inherits Image {
     colorize: @linear-gradient(127deg, base 0%, base a * 100%, shine p * 100%, base b * 100%, base 100%);
 }
 
-// A 30×30 caption button of the splash: glyph #8d8e92; on hover a black box (rose for close) with a light glyph
-component CaptionButton inherits TouchArea {
-    in property <bool> danger;
-    out property <color> glyph: self.has-hover ? (danger ? #d4bdd1 : #ffffff) : #8d8e92;  // white reads as the original #d7d7d7 on these thin strokes
-    width: 30px; height: 30px;
-    mouse-cursor: pointer;
-    Rectangle { border-radius: 4px; background: root.has-hover ? (danger ? #a0394c : #000000) : transparent; }
-    @children
+// Our VI logo, its letters `letters` tall, with the shine running along their contour only (vi_logo_contour.svg,
+// seen only where the shine passes). The letters fill 70 % of the square image, their centre 55.8 % down it:
+// place it by that centre, at y = centre - 0.558 * height.
+component ShineVI inherits Rectangle {
+    in property <length> letters;
+    width: self.letters / 0.7;
+    height: self.width;
+    Image { source: @image-url("../../assets/vi_logo.png"); width: 100%; height: 100%; }
+    ShineLogo { source: @image-url("../../assets/vi_logo_contour.svg"); base: transparent; shine: #ffffff; width: 100%; height: 100%; }
 }
 
-// Shown from Play until the game's own window is up: 1246×600, the logo centred, minimize / maximize / close
+// Shown from Play until the game's own window is up: 1246×600, the logo centred, minimize and close
 export component Splash inherits Window {
     callback minimize();
-    callback maximize();
     callback close-clicked();
     callback drag();
     in property <bool> dbk;
+    in property <string> t-min;
+    in property <string> t-close;
+    in property <image> backdrop;  // GlassLab's own glass: what's behind, refracted and frosted (own_glass)
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
     no-frame: true;
     preferred-width: 1246px;
     preferred-height: 600px;
-    background: #121318;
+    background: transparent;  // the glass's rounded corners
 
+    // GlassLab's frame and Figma glass in place of the dark background
+    AeroFrame {
+        backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+    }
     TouchArea {
         pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } }
-        double-clicked => { root.maximize(); }
     }
-    ShineLogo {
+    if root.dbk: ShineLogo {
         base: #77787d;
-        dbk: root.dbk;
-        source: root.dbk ? @image-url("../../assets/dbk_logo_outline_thin.svg") : @image-url("../../assets/vi_logo_outline_thin.png");  // thinner outline for the bigger logo
+        dbk: true;
+        source: @image-url("../../assets/dbk_logo_outline_thin.svg");  // thinner outline for the bigger logo
         height: 128px;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
     }
-    // Glyph centres at x = width - 98 / - 60 / - 21.5, y = 21 (38 px apart), as in the original
-    min := CaptionButton {
-        x: parent.width - 113px; y: 6px;
-        clicked => { root.minimize(); }
-        Image { source: @image-url("../../assets/caption_min.svg"); colorize: min.glyph; }
+    if !root.dbk: ShineVI {
+        letters: 128px;  // as tall as the outline logo was
+        x: (parent.width - self.width) / 2;
+        y: parent.height / 2 - 0.558 * self.height;
     }
-    max := CaptionButton {
-        x: parent.width - 75px; y: 6px;
-        clicked => { root.maximize(); }
-        Image { source: @image-url("../../assets/caption_max.svg"); colorize: max.glyph; }
-    }
-    close := CaptionButton {
-        x: parent.width - 37px; y: 6px;
-        danger: true;
-        clicked => { root.close-clicked(); }
-        Image { source: @image-url("../../assets/caption_close.svg"); colorize: close.glyph; }
+    CaptionButtons {
+        x: parent.width - self.width - 7phx; y: 0;
+        minimizable: true; max-button: false;
+        t-min: root.t-min; t-close: root.t-close;
+        minimize => { root.minimize(); }
+        close-window => { root.close-clicked(); }
     }
 }
 
@@ -76,7 +83,6 @@ export component Updater inherits Window {
     in property <float> progress;  // 0..1
     in property <bool> dbk;
     in property <string> t-min;
-    in property <string> t-max;
     in property <string> t-close;
     in property <image> backdrop;  // GlassLab's own glass: what's behind, refracted and frosted (own_glass)
     in property <length> backdrop-x;
@@ -106,24 +112,18 @@ export component Updater inherits Window {
         y: 145px;
         height: 86px;
     }
-    // Our VI logo; its letters fill 70 % of the square image, so 123 px makes them the outline logo's 86 px, kept
-    // where its centre was (y 188). Over it the letters' contour, seen only where the shine passes.
-    if !root.dbk: Rectangle {
-        width: 123px; height: 123px;
+    if !root.dbk: ShineVI {
+        letters: 86px;  // as tall as the outline logo was, where its centre was (y 188)
         x: (parent.width - self.width) / 2;
-        y: 188px - 0.558 * self.height;  // the letters' centre is 55.8 % down the image
-        Image { source: @image-url("../../assets/vi_logo.png"); width: 100%; height: 100%; }
-        ShineLogo { source: @image-url("../../assets/vi_logo_contour.svg"); base: transparent; shine: #ffffff; width: 100%; height: 100%; }
+        y: 188px - 0.558 * self.height;
     }
 
-    Text {
-        y: 259px;
-        width: parent.width;
-        horizontal-alignment: center;
+    // Windows 7's text on glass: black Segoe UI over a white glow (GlassLab), where Rockstar's bold white text was
+    GlassText {
+        x: (parent.width - self.width) / 2;
+        y: 259px - self.pad;
         text: root.text;
-        color: #ebebeb;
-        font-size: 14.75px;  // Segoe UI Bold, as Rockstar's Launcher.exe self-update (14.75 matches its GDI-hinted width)
-        font-weight: 700;
+        font-size: 14.75px;
     }
 
     if updating: TProgress {  // GlassLab's Windows 7 progress bar, where the pink one was
@@ -133,8 +133,8 @@ export component Updater inherits Window {
 
     CaptionButtons {
         x: parent.width - self.width - 7phx; y: 0;
-        minimizable: true;  // maximize shows, disabled: the window has a fixed size
-        t-min: root.t-min; t-max: root.t-max; t-close: root.t-close;
+        minimizable: true; max-button: false;
+        t-min: root.t-min; t-close: root.t-close;
         minimize => { root.minimize(); }
         close-window => { root.close-clicked(); }
     }

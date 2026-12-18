@@ -54,6 +54,11 @@ export component SetupWindow inherits Window {
     callback secondary();
     callback drag();       // caption pressed: start moving the window
     callback resized();  // size changed: Rust fits the corner region (Windows 10 and earlier)
+    in property <image> backdrop;  // GlassLab's glass, drawn by own_glass (Rust)
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
     callback minimize();
     callback close-window();
 
@@ -63,11 +68,13 @@ export component SetupWindow inherits Window {
     preferred-width: 560px;
     min-width: 560px;
     max-width: 560px;
-    background: transparent;  // the glass frame shows the blurred desktop through
+    background: transparent;  // the glass frame's rounded corners
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
 
     AeroWindow {
+        backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
         resized => { root.resized(); }
         title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-min: t-min; t-max: t-max; t-close: t-close;
         drag => { root.drag(); } minimize => { root.minimize(); } close-window => { root.close-window(); }

@@ -1,52 +1,65 @@
-//! Gives VODKA's launcher a VI look: VI logo for the wordmark, pink accent, no promo cards.
+//! Gives VODKA's launcher a VI look: VI logo for the wordmark, no promo cards, and GlassLab's Aero for web pages
+//! (glass_lab::web: its CSS and glass script), with its live glass drawn here from what's behind the window (glass()).
 //! The launcher is a Tauri (WebView2) app with its page built into the exe, so nothing is patched on disk:
 //! we start it with WebView2's DevTools port open and inject a style over that port. Any failure leaves the launcher as it is.
 //! It also adds an "FVI Settings" tab to the launcher's rail; its toggles come back to us through a DevTools binding.
 use common::net::{h, H};
-use common::{t, wide, Settings};
+use common::{t, wide, Frame, Settings};
 use serde_json::{json, Value};
 use std::net::TcpListener;
 use std::process::Command;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Networking::WinHttp::*;
 
-const LOGO: &[u8] = include_bytes!("../../assets/vi_logo_outline.png");
+const LOGO: &str = include_str!("../../assets/vi_logo_metal.svg");
 const DBK: &[u8] = include_bytes!("../../assets/dbk_logo_outline.svg");
 
-/// Default (ember) theme turns pink, the Fluxer/Ko-fi cards go, and the VI logo, centered, replaces the wordmark.
-/// Selectors are VODKA's own markup (checked on 0.7.6); if VODKA renames them, the launcher just looks like stock VODKA.
-const CSS: &str = ":root[data-theme=\"ember\"]{--accent:#ff1a9c;--accent-fg:#1a0010}\
-.rail-links{display:none!important}\
-.wordmark{padding:18px 10px!important}\
-.wordmark>*{display:none!important}\
-.wordmark::before{content:\"\";align-self:stretch;height:64px;background:var(--fvi-logo) center/contain no-repeat;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}\
-.fvi-ico{width:16px;height:16px;flex:none;background:var(--fvi-logo) center/contain no-repeat}\
-#fvi-pane{display:none}:root.fvi-on #fvi-pane{display:flex;flex-direction:column;gap:16px}\
-:root.fvi-on .canvas-inner>:not(#fvi-pane){display:none!important}\
-#fvi-pane select{font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:6px;padding:4px 8px}\
-#fvi-pane option{color:#000}";
-
+/// The Fluxer/Ko-fi cards go, the VI logo replaces VODKA's mark and name, and it and our name lead GlassLab's intro.
+/// Selectors are VODKA's own markup (checked on 0.8.1); if VODKA renames them, the launcher just looks like stock VODKA.
+const CSS: &str = ".rail-links{display:none!important}\
+.brand>*{display:none!important}\
+.brand::before{content:\"\";width:84px;height:34px;background:var(--fvi-logo) center/contain no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85)) drop-shadow(0 3px 6px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(120,180,255,.22))}\
+:root{--aero-intro-logo:var(--fvi-logo);--aero-intro-word:\"FaithfulVI\"}\
+#fvi-pane{display:none}:root.fvi-on #fvi-pane{display:flex;flex-direction:column;gap:16px;padding:24px var(--gutter,40px)}\
+:root.fvi-on .canvas-inner>:not(#fvi-pane),:root.fvi-on #section-tabs,:root.fvi-on .nav .slab{display:none!important}\
+#fvi-color{width:46px;height:24px;padding:1px 2px;border:1px solid #000;border-radius:3px;background:#0b2147;box-shadow:inset 0 1px 0 #ffffff30;cursor:pointer}\
+#fvi-color:disabled{opacity:.4;cursor:default}";
 /// The FVI Settings tab. It has no data-tab, so VODKA's own tab code ignores it; while it's open, VODKA's content is hidden
-/// (not replaced) and any VODKA tab click brings it back. Rows reuse VODKA's .setting-row and .switch markup.
+/// (not replaced) and any VODKA tab click brings it back. Rows reuse VODKA's .settings-group, .setting-row and .switch markup.
 const TAB_JS: &str = r#"(()=>{const D=__FVI__;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
-const tabs=()=>document.querySelectorAll('.rail-nav [role="tab"][data-tab]');
+const tabs=()=>document.querySelectorAll('.top .nav [role="tab"][data-tab]');
 const row=(k,l,d)=>`<div class="setting-row"><div class="setting-info"><div class="setting-label-row"><label class="setting-label" for="fvi-${k}">${esc(l)}</label></div><p class="setting-desc">${esc(d)}</p></div><div class="setting-control-cell"><span class="switch"><input type="checkbox" role="switch" id="fvi-${k}" data-fvi="${k}"><span class="switch-track" aria-hidden="true"></span></span></div></div>`;
 const show=on=>{const b=document.getElementById('tab-FVI');document.documentElement.classList.toggle('fvi-on',on);
  if(b){b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
- if(on){for(const t of tabs()){t.setAttribute('aria-selected','false');t.tabIndex=-1}window.fviSettings?.('{}')}};
-const pick=(k,l,d)=>`<div class="setting-row"><div class="setting-info"><div class="setting-label-row"><label class="setting-label" for="fvi-${k}">${esc(l)}</label></div><p class="setting-desc">${esc(d)}</p></div><div class="setting-control-cell"><select id="fvi-${k}" data-fvi="${k}"><option>VI</option><option>DBK</option></select></div></div>`;
-const val=i=>i.type==='checkbox'?i.checked:i.value==='DBK';
-window.fviShow=s=>{document.documentElement.classList.toggle('fvi-dbk',!!s.dbk);for(const i of document.querySelectorAll('[data-fvi]'))if(i.type==='checkbox')i.checked=!!s[i.dataset.fvi];else i.value=s[i.dataset.fvi]?'DBK':'VI'};
-const ensure=()=>{const nav=document.querySelector('.rail-nav'),c=document.querySelector('.canvas-inner');
+ if(on){last=[...tabs()].find(t=>t.getAttribute('aria-selected')==='true')||last;for(const t of tabs()){t.setAttribute('aria-selected','false');t.tabIndex=-1}window.fviSettings?.('{}')}};
+// leaving our tab: VODKA marks the tab it opens, but not the one it thinks is still open (the one before ours), so
+// when it marks none, the clicked tab (or that one) is marked here, after VODKA has handled the click
+let last=null;
+const back=to=>setTimeout(()=>{if(document.documentElement.classList.contains('fvi-on')||[...tabs()].some(t=>t.getAttribute('aria-selected')==='true'))return;
+ const t=to||last;if(t?.isConnected){t.setAttribute('aria-selected','true');t.tabIndex=0}},0);
+const cell=(k,l,d,c)=>`<div class="setting-row" id="fvi-row-${k}"><div class="setting-info"><div class="setting-label-row"><label class="setting-label" for="fvi-${k}">${esc(l)}</label></div><p class="setting-desc">${esc(d)}</p></div><div class="setting-control-cell">${c}</div></div>`;
+const pick=(k,l,d,o)=>cell(k,l,d,`<select class="select-native" id="fvi-${k}" data-fvi="${k}">${o.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select>`);
+const color=(k,l,d)=>cell(k,l,d,`<input type="color" id="fvi-${k}" data-fvi="${k}">`);
+// on/off settings are selects of these two values
+const ON={dbk:'DBK',basic:'basic'};
+const val=i=>i.type==='checkbox'?i.checked:i.type==='color'?i.value:i.value===ON[i.dataset.fvi];
+// the logo, the frame (Aero glass or AeroXP's Basic) and the glass's colour, on the page's root
+const look=s=>{document.documentElement.classList.toggle('fvi-dbk',!!s.dbk);window.aeroFrame?.(s.basic,s.color);
+ const c=document.getElementById('fvi-color');if(c)c.disabled=!!s.basic};
+const read=p=>{const s={};for(const i of p.querySelectorAll('[data-fvi]'))s[i.dataset.fvi]=val(i);return s};
+window.fviShow=s=>{look(s);for(const i of document.querySelectorAll('[data-fvi]')){const k=i.dataset.fvi;
+ if(i.type==='checkbox')i.checked=!!s[k];else if(i.type==='color')i.value=s[k];else i.value=s[k]?ON[k]:i.options[0].value}look(s)};
+const ensure=()=>{const nav=document.querySelector('.top .nav'),c=document.querySelector('.canvas-inner');
  if(document.documentElement?.classList.contains('fvi-on'))for(const t of tabs())if(t.getAttribute('aria-selected')==='true')t.setAttribute('aria-selected','false');
- if(nav&&!document.getElementById('tab-FVI')){const b=document.createElement('button');b.type='button';b.className='nav-item';b.id='tab-FVI';b.title=D.tab;
+ if(nav&&!document.getElementById('tab-FVI')){const b=document.createElement('button');b.type='button';b.className='nv';b.id='tab-FVI';b.title=D.tab;
   b.setAttribute('role','tab');b.setAttribute('aria-controls','fvi-pane');b.setAttribute('aria-selected','false');b.tabIndex=-1;
-  b.innerHTML=`<span class="fvi-ico" aria-hidden="true"></span><span class="nav-label">${esc(D.tab)}</span>`;b.onclick=()=>show(true);nav.appendChild(b)}
+  b.textContent=D.tab;b.onclick=()=>show(true);nav.appendChild(b)}
  if(c&&!document.getElementById('fvi-pane')){const p=document.createElement('div');p.id='fvi-pane';p.setAttribute('role','tabpanel');p.setAttribute('aria-labelledby','tab-FVI');
-  p.innerHTML=`<header class="page-head"><h1 class="page-title">${esc(D.tab)}</h1></header><section class="card">${row('discord',D.discord,D.discord2)}${row('tray',D.tray,D.tray2)}${pick('dbk',D.logo,D.logo2)}</section><p class="setting-desc">FaithfulVI ${esc(D.version)}</p>`;
-  p.addEventListener('change',()=>{const s={};for(const i of p.querySelectorAll('[data-fvi]'))s[i.dataset.fvi]=val(i);document.documentElement.classList.toggle('fvi-dbk',s.dbk);window.fviSettings?.(JSON.stringify(s))});c.appendChild(p)}};
-document.addEventListener('click',e=>{if(e.target.closest?.('[data-tab],[data-jump-settings],[data-settings-tab]'))show(false)},true);
+  p.innerHTML=`<div class="verdict"><h1>${esc(D.tab)}</h1></div><section class="settings-group flat-rows">${row('discord',D.discord,D.discord2)}${row('tray',D.tray,D.tray2)}${pick('dbk',D.logo,D.logo2,[['VI','VI'],['DBK','DBK']])}${pick('basic',D.frame,D.frame2,[['aero',D.aero],['basic',D.basic]])}${color('color',D.color,D.color2)}</section><p class="setting-desc">FaithfulVI ${esc(D.version)}</p>`;
+  p.addEventListener('input',()=>look(read(p)));p.addEventListener('change',()=>{const s=read(p);look(s);window.fviSettings?.(JSON.stringify(s))});c.appendChild(p)}};
+document.addEventListener('click',e=>{const t=e.target.closest?.('[data-tab],[data-jump-settings],[data-settings-tab]');
+ if(t&&document.documentElement.classList.contains('fvi-on')){show(false);back(t.matches('.top .nav [role="tab"][data-tab]')?t:null)}},true);
 new MutationObserver(ensure).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-selected']});ensure();window.fviSettings?.('{}')})()"#;
 
 /// Opens the DevTools port on the launcher's WebView2 and returns it. Keeps Tauri's own default flags, which this variable replaces.
@@ -91,17 +104,21 @@ fn play(ws: &WebSocket) -> Option<()> {
 fn script() -> String {
     format!(
         "(()=>{{const add=()=>{{if(document.getElementById('faithfulvi-skin'))return;\
-const u=URL.createObjectURL(new Blob([new Uint8Array({bytes})],{{type:'image/png'}})),k=URL.createObjectURL(new Blob([{dbk}],{{type:'image/svg+xml'}}));\
+const u=URL.createObjectURL(new Blob([{logo}],{{type:'image/svg+xml'}})),k=URL.createObjectURL(new Blob([{dbk}],{{type:'image/svg+xml'}}));\
 const s=document.createElement('style');s.id='faithfulvi-skin';s.textContent=`:root{{--fvi-logo:url(${{u}})}}:root.fvi-dbk{{--fvi-logo:url(${{k}})}}`+{css};document.head.appendChild(s)}};\
-document.head?add():document.addEventListener('DOMContentLoaded',add)}})();{tab}",
-        bytes = serde_json::to_string(LOGO).unwrap(),
+document.head?add():document.addEventListener('DOMContentLoaded',add)}})();{glass}{tab}",
+        logo = serde_json::to_string(LOGO).unwrap(),
         dbk = serde_json::to_string(std::str::from_utf8(DBK).unwrap()).unwrap(),
-        css = serde_json::to_string(CSS).unwrap(),
+        // GlassLab's words for the page in ours: "Show all" on VODKA's Show changed while it filters (a JSON string is a CSS one)
+        css = serde_json::to_string(&format!("{CSS}:root{{--aero-show-all:{}}}{}", serde_json::to_string(&t("fvi.show_all")).unwrap(), glass_lab::web::CSS)).unwrap(),
+        glass = glass_lab::web::GLASS_JS,
         tab = TAB_JS.replace("__FVI__", &json!({
             "tab": t("fvi.tab"), "version": common::VERSION,
             "discord": t("flyout.discord"), "discord2": t("flyout.discord_caption"),
             "tray": t("flyout.tray"), "tray2": t("flyout.tray_caption"),
             "logo": t("fvi.logo"), "logo2": t("fvi.logo_caption"),
+            "frame": t("fvi.frame"), "frame2": t("fvi.frame_caption"), "aero": t("fvi.frame_aero"), "basic": t("fvi.frame_basic"),
+            "color": t("fvi.color"), "color2": t("fvi.color_caption"),
         }).to_string())
     )
 }
@@ -131,20 +148,58 @@ fn apply(port: u16, play: bool, on_change: &dyn Fn(bool, bool, bool)) -> Option<
     ws.call(3, "Page.addScriptToEvaluateOnNewDocument", json!({ "source": script() }))?;
     ws.call(4, "Page.reload", json!({}))?;
     while ws.recv()?["method"] != "Page.loadEventFired" {}
+    std::thread::spawn(move || glass(port, &path));
     if play { let _ = self::play(&ws); }
-    // Stay attached while the launcher runs, for the FVI Settings tab: "{}" asks for the settings, {discord, tray, dbk} sets them
+    // The page asks for the settings as it starts, before the load event, which the waits above pass over: send them now
+    show(&ws)?;
+    // Stay attached while the launcher runs, for the FVI Settings tab: "{}" asks for the settings, {discord, tray, dbk, basic,
+    // color} sets them; the frame (basic, color) is saved here, as only the launcher has it
     loop {
         let m = ws.recv()?;
         if m["method"] != "Runtime.bindingCalled" || m["params"]["name"] != "fviSettings" { continue; }
         let Ok(v) = serde_json::from_str::<Value>(m["params"]["payload"].as_str().unwrap_or("")) else { continue };
         if let (Some(d), Some(tr), Some(k)) = (v["discord"].as_bool(), v["tray"].as_bool(), v["dbk"].as_bool()) {
+            if let (Some(basic), Some(color)) = (v["basic"].as_bool(), v["color"].as_str()) {
+                let f = Frame { basic, color: color.to_string() };
+                if f != Frame::load() { let _ = f.save(); }
+            }
             on_change(d, tr, k);
         } else {
-            let s = Settings::load();
-            let expr = format!("window.fviShow({})", json!({ "discord": s.discord, "tray": s.tray_launcher, "dbk": s.dbk_logo }));
-            ws.send(&json!({ "id": 0, "method": "Runtime.evaluate", "params": { "expression": expr } }).to_string())?;
+            show(&ws)?;
         }
     }
+}
+
+/// Our settings to the page (fviShow): its FVI Settings tab, the logo, and GlassLab's frame (Basic, colour)
+fn show(ws: &WebSocket) -> Option<()> {
+    let (s, f) = (Settings::load(), Frame::load());
+    let expr = format!("window.fviShow?.({})", json!({ "discord": s.discord, "tray": s.tray_launcher, "dbk": s.dbk_logo, "basic": f.basic, "color": f.color }));
+    ws.send(&json!({ "id": 0, "method": "Runtime.evaluate", "params": { "expression": expr } }).to_string())
+}
+
+/// GlassLab's live glass for the launcher's frame: what's behind its window, frosted and refracted as GlassLab draws it,
+/// sent to the page's canvas whenever that changes or the window moves. Its own DevTools connection, so it never
+/// waits on the settings tab's. Ends when the launcher does.
+fn glass(port: u16, path: &str) -> Option<()> {
+    use glass_lab::behind::Behind;
+    use windows_sys::Win32::{Foundation::{POINT, RECT}, Graphics::Gdi::ClientToScreen, UI::WindowsAndMessaging::*};
+    let ws = WebSocket::open(port, path)?;
+    let (mut behind, mut drawn) = (Behind::default(), None);
+    for id in 1000.. {
+        std::thread::sleep(Duration::from_millis(30));
+        let h = crate::launcher_window();
+        if h.is_null() || unsafe { IsWindowVisible(h) == 0 || IsIconic(h) != 0 } { continue; }  // hidden (auto play) or minimized
+        let (mut r, mut at): (RECT, POINT) = unsafe { std::mem::zeroed() };
+        if unsafe { GetClientRect(h, &mut r) == 0 || ClientToScreen(h, &mut at) == 0 } || r.right < 1 || r.bottom < 1 { continue; }
+        let now = (at.x, at.y, r.right as usize, r.bottom as usize);
+        if !behind.refresh(h, false) && drawn == Some(now) { continue; }
+        let Some(f) = behind.frosted() else { continue };
+        let expr = glass_lab::web::draw_js(f, now.0, now.1, now.2, now.3);
+        let r = ws.call(id, "Runtime.evaluate", json!({ "expression": expr, "returnByValue": true }))?;
+        // a reload drops the canvas: draw again once the new page has one
+        drawn = (r["result"]["result"]["value"] == true).then_some(now);
+    }
+    None
 }
 
 /// "/devtools/page/<id>" of the launcher's page, from the DevTools port's /json list
@@ -226,7 +281,7 @@ mod tests {
     #[test]
     fn script_embeds_logo_and_style() {
         let s = super::script();
-        assert!(s.starts_with("(()=>{") && s.contains("new Uint8Array([137,80,78,71") && s.contains(".wordmark>*"));
+        assert!(s.starts_with("(()=>{") && s.contains("feTurbulence") && s.contains(".brand>*") && s.contains("aeroGlass") && s.contains("#aero-glass"));
         assert!(s.contains("const D={") && !s.contains("__FVI__") && s.contains("fviSettings") && s.contains("image/svg+xml"));
     }
 

@@ -39,6 +39,13 @@ flyout.not_running = Not running
 fvi.tab = FVI Settings
 fvi.logo = Outline logo
 fvi.logo_caption = The logo on the launcher, its window and the splash
+fvi.frame = Window frame
+fvi.frame_caption = The launcher's frame: Aero glass, or AeroXP's opaque Basic frame
+fvi.frame_aero = Aero (glass)
+fvi.frame_basic = Basic (AeroXP)
+fvi.color = Frame color
+fvi.color_caption = The tint of the Aero glass
+fvi.show_all = Show all
 
 # Update check
 update.failed = The update couldn't be downloaded\nThe game starts with the current version.

@@ -16,3 +16,7 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# GlassLab's glass pixel loops crawl unoptimized, so dev builds optimize it too
+[profile.dev.package.glass_lab]
+opt-level = 3

@@ -32,6 +32,13 @@ flyout.not_running = Çalışmıyor
 fvi.tab = FVI Ayarları
 fvi.logo = Kontur logo
 fvi.logo_caption = Başlatıcıda, penceresinde ve açılış ekranında görünen logo
+fvi.frame = Pencere çerçevesi
+fvi.frame_caption = Başlatıcının çerçevesi: Aero cam ya da AeroXP'nin opak Basic çerçevesi
+fvi.frame_aero = Aero (cam)
+fvi.frame_basic = Basic (AeroXP)
+fvi.color = Çerçeve rengi
+fvi.color_caption = Aero camın rengi
+fvi.show_all = Tümünü göster
 
 # Güncelleme denetimi
 update.failed = Güncelleme indirilemedi\nOyun mevcut sürümle başlıyor.

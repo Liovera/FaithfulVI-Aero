@@ -300,13 +300,19 @@ const LAUNCHER_TITLE: &str = "FaithfulVI Launcher";
 
 /// The launcher's MainWindowHandle is a Tao helper window, so find the real Tauri one (null if none).
 /// A window still titled "VODKA" gets our title and the header logo first; VODKA's files stay untouched.
+/// Either way it loses Windows' own caption buttons, which pop up over its top right corner otherwise.
 fn launcher_window() -> HWND {
     unsafe {
         let class = wide("Tauri Window");
         let h = FindWindowW(class.as_ptr(), wide("VODKA").as_ptr());
-        if h.is_null() { return FindWindowW(class.as_ptr(), wide(LAUNCHER_TITLE).as_ptr()); }
+        if h.is_null() {
+            let h = FindWindowW(class.as_ptr(), wide(LAUNCHER_TITLE).as_ptr());
+            if !h.is_null() { common::no_native_caption(h); }
+            return h;
+        }
         SetWindowTextW(h, wide(LAUNCHER_TITLE).as_ptr());
         outline_icon(h);
+        common::no_native_caption(h);
         h
     }
 }

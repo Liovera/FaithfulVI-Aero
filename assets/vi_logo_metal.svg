@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 186 913 700" width="913" height="700">
+  <!-- The VI logo in brushed chrome, on vi_logo_contour.svg's shape (its 960 px grid): banded chrome, a horizontal
+       brush grain, a bevel lit from the top left, and a gloss over the upper part. The launcher's logo. -->
+  <defs>
+    <path id="vi" d="M23 201 L273 201 L345 361 L417 201 L660 201 L345 872 Z M660 200 L906 200 L906 871 L660 871 Z"/>
+    <clipPath id="clip"><use href="#vi"/></clipPath>
+    <!-- chrome: bright and dark bands, as a polished surface reflects sky and ground -->
+    <linearGradient id="chrome" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#fbfcfd"/>
+      <stop offset="0.16" stop-color="#d9dee4"/>
+      <stop offset="0.30" stop-color="#8c939c"/>
+      <stop offset="0.38" stop-color="#5d646d"/>
+      <stop offset="0.47" stop-color="#c4cad1"/>
+      <stop offset="0.55" stop-color="#f3f5f7"/>
+      <stop offset="0.66" stop-color="#a7aeb6"/>
+      <stop offset="0.80" stop-color="#6b727b"/>
+      <stop offset="0.92" stop-color="#9aa1aa"/>
+      <stop offset="1" stop-color="#d0d5db"/>
+    </linearGradient>
+    <!-- the bevel's light: the top left edges lit, the bottom right ones in shade -->
+    <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <!-- brush grain: noise stretched along x, greyed, faint -->
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.6 0.012" numOctaves="2" seed="7"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0" intercept="0.22"/></feComponentTransfer>
+    </filter>
+  </defs>
+  <g clip-path="url(#clip)">
+    <use href="#vi" fill="url(#chrome)"/>
+    <rect x="8" y="186" width="913" height="700" filter="url(#grain)" style="mix-blend-mode:overlay"/>
+    <!-- the gloss: a curved sheen over the upper part -->
+    <path d="M0 186 H930 V430 C700 470 400 380 0 470 Z" fill="url(#gloss)"/>
+    <!-- the bevel: a wide stroke, clipped to the inside, lit from the top left -->
+    <use href="#vi" fill="none" stroke="url(#bevel)" stroke-width="22" stroke-linejoin="miter"/>
+  </g>
+  <!-- a crisp dark rim round it -->
+  <use href="#vi" fill="none" stroke="#1d2025" stroke-width="4" stroke-linejoin="miter"/>
+</svg>

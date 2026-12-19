@@ -93,11 +93,42 @@ fn settings_file() -> PathBuf { settings_dir().join("settings.json") }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings { pub discord: bool, pub tray_launcher: bool, pub vodka_launcher: String, /** the game was started through PlayGTAVI once: start it directly from now on */ pub played: bool, /** the outline logo is DBK, not VI */ pub dbk_logo: bool }
 
+fn read_settings() -> Value {
+    std::fs::read_to_string(settings_file())
+        .or_else(|_| std::fs::read_to_string(old_settings_dir().join("settings.json")))
+        .ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or(json!({}))
+}
+
+/// Writes these keys into settings.json, keeping the others: Settings and Frame are saved by different parts
+/// (the flyout, the launcher's FVI Settings tab), each from its own copy
+fn write_settings(keys: Value) -> std::io::Result<()> {
+    std::fs::create_dir_all(settings_dir())?;
+    let mut v = read_settings();
+    if let (Some(v), Value::Object(k)) = (v.as_object_mut(), keys) { v.extend(k); }
+    std::fs::write(settings_file(), serde_json::to_string_pretty(&v).unwrap())
+}
+
+/// The launcher skin's frame: AeroXP's opaque Basic frame (the default), or Aero glass tinted with `color` ("#rrggbb")
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame { pub basic: bool, pub color: String }
+
+impl Frame {
+    /// The glass's tint by default: WMP's smoke
+    pub const SMOKE: &str = "#10141c";
+    pub fn load() -> Frame {
+        let v = read_settings();
+        Frame { basic: v["frame"] != "aero", color: v["frameColor"].as_str().filter(|c| Frame::is_color(c)).unwrap_or(Frame::SMOKE).to_string() }
+    }
+    pub fn save(&self) -> std::io::Result<()> {
+        let color = if Frame::is_color(&self.color) { self.color.as_str() } else { Frame::SMOKE };
+        write_settings(json!({ "frame": if self.basic { "basic" } else { "aero" }, "frameColor": color }))
+    }
+    pub fn is_color(c: &str) -> bool { c.len() == 7 && c.starts_with('#') && c[1..].bytes().all(|b| b.is_ascii_hexdigit()) }
+}
+
 impl Settings {
     pub fn load() -> Settings {
-        let v: Value = std::fs::read_to_string(settings_file())
-            .or_else(|_| std::fs::read_to_string(old_settings_dir().join("settings.json")))
-            .ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+        let v = read_settings();
         Settings {
             discord: v["discord"].as_bool().unwrap_or(true),
             tray_launcher: v["trayLauncher"].as_bool().unwrap_or(true),
@@ -107,9 +138,7 @@ impl Settings {
         }
     }
     pub fn save(&self) -> std::io::Result<()> {
-        std::fs::create_dir_all(settings_dir())?;
-        let v = json!({ "discord": self.discord, "trayLauncher": self.tray_launcher, "vodkaLauncher": self.vodka_launcher, "played": self.played, "logo": if self.dbk_logo { "DBK" } else { "VI" } });
-        std::fs::write(settings_file(), serde_json::to_string_pretty(&v).unwrap())
+        write_settings(json!({ "discord": self.discord, "trayLauncher": self.tray_launcher, "vodkaLauncher": self.vodka_launcher, "played": self.played, "logo": if self.dbk_logo { "DBK" } else { "VI" } }))
     }
 }
 
@@ -136,7 +165,7 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
 
 // ---------- our own Windows 7 frame: GlassLab's ----------
 
-pub use glass_lab::{hwnd, own_glass, round_corners, round_corners_soon, start_drag};
+pub use glass_lab::{hwnd, no_native_caption, own_glass, round_corners, round_corners_soon, start_drag};
 
 /// GlassLab's glass for a window whose .slint has backdrop, backdrop-x/-y/-width/-height (passed on to its
 /// AeroWindow or AeroFrame). Gives the timer that draws it: keep it as long as the window.

@@ -37,7 +37,7 @@ flyout.not_running = Not running
 
 # FVI Settings tab in the VODKA launcher (its toggles reuse the flyout texts)
 fvi.tab = FVI Settings
-fvi.logo = Outline logo
+fvi.logo = Logo
 fvi.logo_caption = The logo on the launcher, its window and the splash
 fvi.frame = Window frame
 fvi.frame_caption = The launcher's frame: Aero glass, or AeroXP's opaque Basic frame

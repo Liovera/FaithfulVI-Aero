@@ -47,7 +47,9 @@ pub fn offer(hold: std::time::Duration, self_update: bool) -> bool {
     let got = show(move |win| {
         let start = std::time::Instant::now();
         // VODKA first: our own update restarts us with /updated, which runs this again for VODKA only
-        let theirs = vodka.parent().zip(file_version(&vodka)).and_then(|(d, v)| Some((d, latest(VODKA_REPO, &v, |n| n == VODKA_ZIP)?)));
+        // (not while it's open: its files in use can't be replaced)
+        let open = ["vodka.exe", "vodka-launcher.exe"].iter().any(|e| !crate::procs::find(e).is_empty());
+        let theirs = vodka.parent().filter(|_| !open).zip(file_version(&vodka)).and_then(|(d, v)| Some((d, latest(VODKA_REPO, &v, |n| n == VODKA_ZIP)?)));
         let vodka_ok = theirs.map(|(d, u)| download(&u, win).is_some_and(|zip| {
             let ok = !win.cancelled() && unzip(&zip, d);
             let _ = std::fs::remove_file(&zip);
@@ -109,9 +111,10 @@ fn show<T: Send + 'static>(job: impl FnOnce(&Win) -> T + Send + 'static) -> Opti
     ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
     let cancel = Arc::new(AtomicBool::new(false));
     let c = cancel.clone();
-    ui.on_close_clicked(move || { c.store(true, Ordering::Relaxed); let _ = slint::quit_event_loop(); });
+    // closed: the worker ends the loop as it gives up. Ending it here too would leave its quit for the next loop, PlayGTAVI's own
+    ui.on_close_clicked({ let w = ui.as_weak(); move || { c.store(true, Ordering::Relaxed); let _ = w.unwrap().hide(); } });
     let c = cancel.clone();
-    ui.window().on_close_requested(move || { c.store(true, Ordering::Relaxed); let _ = slint::quit_event_loop(); slint::CloseRequestResponse::HideWindow });
+    ui.window().on_close_requested(move || { c.store(true, Ordering::Relaxed); slint::CloseRequestResponse::HideWindow });
     let win = Win { w: ui.as_weak(), cancel: cancel.clone() };
     let worker = std::thread::spawn(move || {
         let r = job(&win);
@@ -122,7 +125,7 @@ fn show<T: Send + 'static>(job: impl FnOnce(&Win) -> T + Send + 'static) -> Opti
     // GlassLab's Figma glass, drawn from what's behind the window (kept until the window closes)
     let glass = common::own_glass!(&ui);
     ui.on_drag(glass.dragger());
-    // Slint sets only the small icon, so the taskbar would show the exe's: give it the outline logo at both sizes
+    // Slint sets only the small icon, so the taskbar would show the exe's: give it the header logo at both sizes
     let w = ui.as_weak();
     slint::Timer::single_shot(std::time::Duration::from_millis(30), move || {
         if let Some(h) = w.upgrade().and_then(|u| common::hwnd(u.window())) { crate::outline_icon(h as _) }

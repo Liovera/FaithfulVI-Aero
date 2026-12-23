@@ -2,7 +2,7 @@
 //!  - hides the launcher in the tray ("Grand Theft Auto VI" icon; left click opens the settings flyout)
 //!  - tray menu: show launcher, stop game, exit game and launcher, settings flyout
 //!  - Discord activity "Grand Theft Auto VI"
-//! It also gives the launcher the VI logo and a pink theme (skin.rs), and puts the title mod (faithfulvi_title.dll) into VODKA's mods folder before each launch.
+//! It also gives the launcher the VI logo and GlassLab's Aero look (skin.rs), and puts the title mod (faithfulvi_title.dll) into VODKA's mods folder before each launch.
 //! Quits once the launcher is closed and no game runs.
 #![windows_subsystem = "windows"]
 use common::{t, wide, Settings, GAME_NAME};
@@ -69,25 +69,41 @@ fn main() {
         let _ = slint::run_event_loop();  // ends when it closes
         return;
     }
-    // VODKA runs the game inside vodka.exe, so any vodka.exe means the game is up
-    if !procs::find("vodka.exe").is_empty() {
+    if procs::find_game().is_some() {
         common::message(t("play.already_running"), 0x40);
+        return;
+    }
+    // Already started: a second copy would hide the first one's launcher and double the tray icon
+    // (the handle is kept as long as we run)
+    let name = wide("Local\\FaithfulVI-PlayGTAVI");
+    let first = unsafe {
+        windows_sys::Win32::System::Threading::CreateMutexW(std::ptr::null(), 0, name.as_ptr());
+        GetLastError() != ERROR_ALREADY_EXISTS
+    };
+    if !first {
+        // looked up as it is: launcher_window would give it icons that go when we quit
+        let class = wide("Tauri Window");
+        let h = [LAUNCHER_TITLE, "VODKA"].map(|t| unsafe { FindWindowW(class.as_ptr(), wide(t).as_ptr()) }).into_iter().find(|h| !h.is_null());
+        if let Some(h) = h.filter(|&h| unsafe { IsWindowVisible(h) } != 0) { reveal(h); }  // else it's still starting, unseen (auto play)
         return;
     }
     // A newer release? Its setup replaces this exe, so quit for it
     // /updated: the setup just restarted us after an update; check again, but not for our own (no loop if a release reports an old version)
     let settings = Settings::load();
     // Once the game has been started through us (with the settings picked in VODKA), we start it ourselves: no launcher
-    let auto_play = settings.played;
+    let vodka = PathBuf::from(&settings.vodka_launcher);
+    let launcher_exe = vodka.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // A launcher already open (not by us) takes over from the one we start: it has no DevTools port, so we can't press its Play
+    let auto_play = settings.played && procs::find(&launcher_exe).is_empty();
     let updated = std::env::args().any(|a| a.eq_ignore_ascii_case("/updated"));
     if update::offer(Duration::from_millis(if auto_play { 5000 } else { 2500 }), !updated) { return; }
+    let auto_play = auto_play && procs::find(&launcher_exe).is_empty();  // opened meanwhile?
     // From Play until the game's window is up (auto play: from now on). Closing it by hand keeps it closed for that start.
     let splash = Splash::new().unwrap();
     let splash_closed: Rc<Cell<bool>> = Rc::default();
     setup_splash(&splash, &splash_closed);
     if auto_play { update::show_centered(&splash); }
     place_title_mod();
-    let vodka = PathBuf::from(&settings.vodka_launcher);
     let mut cmd = std::process::Command::new(&vodka);
     cmd.current_dir(vodka.parent().unwrap_or(Path::new(".")));
     let skin_port = skin::prepare(&mut cmd);
@@ -101,8 +117,6 @@ fn main() {
     // Auto play: the launcher runs unseen. Hide its window the moment Windows shows it (no flash), until the game is up.
     let mut hider = if auto_play { hide_launcher_windows(launcher.id()) } else { 0 };
     let launcher = Rc::new(RefCell::new(launcher));
-    // VODKA may restart itself (update) or hand over to an already open launcher: any copy still running counts
-    let launcher_exe = vodka.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
 
     let shared = Arc::new(Mutex::new(Shared { game: None, discord: settings.discord }));
     discord::spawn(shared.clone());
@@ -118,7 +132,12 @@ fn main() {
     if let Some(port) = skin_port {
         let fw = flyout.as_weak();
         skin::spawn(port, auto_play, move |discord, tray, dbk| {
-            let _ = fw.upgrade_in_event_loop(move |f| { f.set_discord(discord); f.set_tray(tray); f.set_dbk(dbk); f.invoke_changed(); });
+            let _ = fw.upgrade_in_event_loop(move |f| { 
+                if let Some(v) = discord { f.set_discord(v); }
+                if let Some(v) = tray { f.set_tray(v); }
+                if let Some(v) = dbk { f.set_dbk(v); }
+                f.invoke_changed();
+             });
         });
     }
 
@@ -164,7 +183,7 @@ fn main() {
                     if hider != 0 { unsafe { PostThreadMessageW(hider, WM_QUIT, 0, 0); } hider = 0; }
                     auto_until = None;
                     let h = launcher_window();
-                    if !h.is_null() { unsafe { ShowWindow(h, SW_RESTORE); SetForegroundWindow(h); } }
+                    if !h.is_null() { reveal(h); }
                 }
                 Some(3) => { if let Some(f) = fw.upgrade() { show_flyout(&f, false); } }
                 _ => {}
@@ -191,10 +210,11 @@ fn main() {
                 Some(game) => {
                     shared.lock().unwrap().game = Some((game.pid, game.started_unix()));
                     *p = Some(start_playing(game));
-                    if let Some(s) = sw.upgrade() { if !s.window().is_visible() && !splash_closed.get() { update::show_centered(&s); } }
+                    if let Some(s) = sw.upgrade() { if !s.window().is_visible() && !splash_closed.get() { s.set_dbk(st.borrow().dbk_logo); update::show_centered(&s); } }
                     let mut s = st.borrow_mut();
                     if !s.played { s.played = true; let _ = s.save(); }
                 }
+                // VODKA may restart itself (update) or hand over to an already open launcher: any copy still running counts
                 None if launcher.borrow_mut().try_wait().map(|s| s.is_some()).unwrap_or(true) && procs::find(&launcher_exe).is_empty() => {
                     let _ = slint::quit_event_loop();
                 }
@@ -216,7 +236,7 @@ fn main() {
             splash_closed.set(false);
             if let Some(f) = fw.upgrade() { let _ = f.hide(); }
             if !pl.launcher_hwnd.is_null() && unsafe { IsWindow(pl.launcher_hwnd) } != 0 {
-                unsafe { ShowWindow(pl.launcher_hwnd, SW_RESTORE); }  // game closed: bring the launcher back
+                unsafe { ShowWindow(pl.launcher_hwnd, unhide(pl.launcher_hwnd)); }  // game closed: bring the launcher back
             }
             *p = None;
             return;
@@ -269,6 +289,8 @@ fn setup_splash(s: &Splash, closed: &Rc<Cell<bool>>) {
     s.on_minimize(move || w.unwrap().window().set_minimized(true));
     let (w, c) = (s.as_weak(), closed.clone());
     s.on_close_clicked(move || { c.set(true); let _ = w.unwrap().hide(); });
+    let c = closed.clone();
+    s.window().on_close_requested(move || { c.set(true); slint::CloseRequestResponse::HideWindow });  // Alt+F4
 }
 
 /// Auto play: hides the launcher's window the moment Windows shows it. On a thread of its own, so a busy UI thread
@@ -418,10 +440,13 @@ fn close_on_blur<C: slint::ComponentHandle + 'static>(c: &C, on_close: impl Fn()
 }
 
 fn show_launcher(pl: &Playing) {
-    if !pl.launcher_hwnd.is_null() {
-        unsafe { ShowWindow(pl.launcher_hwnd, SW_RESTORE); SetForegroundWindow(pl.launcher_hwnd); }
-    }
+    if !pl.launcher_hwnd.is_null() { reveal(pl.launcher_hwnd); }
 }
+
+/// How to show a window again: SW_RESTORE only when minimized, as it would also un-maximize one
+fn unhide(h: HWND) -> SHOW_WINDOW_CMD { if unsafe { IsIconic(h) } != 0 { SW_RESTORE } else { SW_SHOW } }
+
+fn reveal(h: HWND) { unsafe { ShowWindow(h, unhide(h)); SetForegroundWindow(h); } }
 
 // ---------- settings flyout ----------
 
@@ -443,13 +468,14 @@ fn setup_flyout(f: &Flyout, settings: &Rc<RefCell<Settings>>, shared: &Arc<Mutex
         let f = w.unwrap();
         let mut s = st.borrow_mut();
         s.discord = f.get_discord();
+        let untray = s.tray_launcher && !f.get_tray();
         s.tray_launcher = f.get_tray();
         let relogo = s.dbk_logo != f.get_dbk();
         s.dbk_logo = f.get_dbk();
         let _ = s.save();
         if relogo { unsafe { let h = FindWindowW(wide("Tauri Window").as_ptr(), wide(LAUNCHER_TITLE).as_ptr()); if !h.is_null() { outline_icon(h); } } }
         sh.lock().unwrap().discord = s.discord;
-        if !s.tray_launcher {
+        if untray {
             // try_: the tray timer holds it mutably while a confirm box runs its own message loop
             if let Ok(p) = pl.try_borrow() { if let Some(p) = p.as_ref() { show_launcher(p); } }
         }

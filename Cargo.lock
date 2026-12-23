@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "PlayGTAVI"
-version = "2.2.1"
+version = "2.4.0"
 dependencies = [
  "common",
  "glass_lab",
@@ -868,7 +868,7 @@ dependencies = [
 
 [[package]]
 name = "common"
-version = "2.2.1"
+version = "2.4.0"
 dependencies = [
  "glass_lab",
  "serde_json",
@@ -1281,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "faithfulvi_title"
-version = "2.2.1"
+version = "2.4.0"
 dependencies = [
  "windows-sys 0.59.0",
  "winresource",
@@ -1736,7 +1736,7 @@ dependencies = [
 [[package]]
 name = "glass_lab"
 version = "0.1.0"
-source = "git+https://github.com/Liovera/GlassLab#dea355d33276caa5bc5d4b83377a69aa5776a65b"
+source = "git+https://github.com/Liovera/GlassLab#0ac9b7c7ab600eeefd553a2437ffdb503ac4e6e6"
 dependencies = [
  "raw-window-handle",
  "slint",
@@ -2614,7 +2614,7 @@ checksum = "36eee07d8e02bd95bf52b2e642cf13d33701b94c6e4b04fbf1d1fb07e9cb19e7"
 
 [[package]]
 name = "installer"
-version = "2.2.1"
+version = "2.4.0"
 dependencies = [
  "common",
  "glass_lab",

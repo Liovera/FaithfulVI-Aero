@@ -30,7 +30,7 @@ flyout.not_running = Çalışmıyor
 
 # VODKA başlatıcısındaki FVI Ayarları sekmesi
 fvi.tab = FVI Ayarları
-fvi.logo = Kontur logo
+fvi.logo = Logo
 fvi.logo_caption = Başlatıcıda, penceresinde ve açılış ekranında görünen logo
 fvi.frame = Pencere çerçevesi
 fvi.frame_caption = Başlatıcının çerçevesi: Aero cam ya da AeroXP'nin opak Basic çerçevesi

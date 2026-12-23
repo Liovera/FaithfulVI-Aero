@@ -9,8 +9,8 @@ fn main() {
         .set_icon_with_id("../assets/dbk_logo_outline.ico", "3")  // the same, when the DBK logo is picked
         .set("FileDescription", "Grand Theft Auto VI")
         .set("ProductName", "FaithfulVI")
-        .set("CompanyName", "Rockstar Games")
-        .set("LegalCopyright", "© 2026 Rockstar Games");
+        .set("CompanyName", "Liovera")
+        .set("LegalCopyright", "© 2026 Liovera");
     res.compile().expect("resource compiler (rc.exe from the Windows SDK) failed");
     println!("cargo:rerun-if-changed=../assets/VI_logo.ico");
     println!("cargo:rerun-if-changed=../assets/vi_logo_metal.ico");

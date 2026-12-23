@@ -91,7 +91,7 @@ pub fn old_settings_dir() -> PathBuf { appdata().join("Liovera GTA VI Launcher")
 fn settings_file() -> PathBuf { settings_dir().join("settings.json") }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Settings { pub discord: bool, pub tray_launcher: bool, pub vodka_launcher: String, /** the game was started through PlayGTAVI once: start it directly from now on */ pub played: bool, /** the outline logo is DBK, not VI */ pub dbk_logo: bool }
+pub struct Settings { pub discord: bool, pub tray_launcher: bool, pub vodka_launcher: String, /** the game was started through PlayGTAVI once: start it directly from now on */ pub played: bool, /** the logo is DBK, not VI */ pub dbk_logo: bool }
 
 fn read_settings() -> Value {
     std::fs::read_to_string(settings_file())
@@ -102,10 +102,15 @@ fn read_settings() -> Value {
 /// Writes these keys into settings.json, keeping the others: Settings and Frame are saved by different parts
 /// (the flyout, the launcher's FVI Settings tab), each from its own copy
 fn write_settings(keys: Value) -> std::io::Result<()> {
+    // one at a time, and swapped in whole: a reader never sees half a file
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     std::fs::create_dir_all(settings_dir())?;
     let mut v = read_settings();
     if let (Some(v), Value::Object(k)) = (v.as_object_mut(), keys) { v.extend(k); }
-    std::fs::write(settings_file(), serde_json::to_string_pretty(&v).unwrap())
+    let new = settings_file().with_extension(format!("{}.new", std::process::id()));
+    std::fs::write(&new, serde_json::to_string_pretty(&v).unwrap())?;
+    std::fs::rename(new, settings_file())
 }
 
 /// The launcher skin's frame: AeroXP's opaque Basic frame (the default), or Aero glass tinted with `color` ("#rrggbb")
@@ -165,7 +170,7 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
 
 // ---------- our own Windows 7 frame: GlassLab's ----------
 
-pub use glass_lab::{hwnd, no_native_caption, own_glass, round_corners, round_corners_soon, start_drag};
+pub use glass_lab::{hwnd, no_native_caption, own_glass, round_corners, round_corners_soon};
 
 /// GlassLab's glass for a window whose .slint has backdrop, backdrop-x/-y/-width/-height (passed on to its
 /// AeroWindow or AeroFrame). Gives the timer that draws it: keep it as long as the window.

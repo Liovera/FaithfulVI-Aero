@@ -47,9 +47,11 @@ fn do_install(game_dir: &Path, vodka: &str, shortcuts: &[PathBuf], register: boo
     for (name, bytes) in FILES { std::fs::write(game_dir.join(name), bytes)?; }
     for name in LEGACY { remove(&game_dir.join(name))?; }
     // PlayGTAVI.exe finds this PC's VODKA launcher here
-    let mut s = Settings::load();
-    s.vodka_launcher = vodka.to_string();
-    s.save()?;
+    if register {  // /test leaves this PC's settings alone
+        let mut s = Settings::load();
+        s.vodka_launcher = vodka.to_string();
+        s.save()?;
+    }
 
     let play = game_dir.join("PlayGTAVI.exe");
     for lnk in shortcuts { shell::make_shortcut(lnk, &play, game_dir)?; }
@@ -73,10 +75,46 @@ fn do_install(game_dir: &Path, vodka: &str, shortcuts: &[PathBuf], register: boo
     Ok(())
 }
 
+/// The game folder of the last install
+fn installed_dir() -> Option<PathBuf> {
+    RegKey::predef(HKEY_CURRENT_USER).open_subkey(UNINSTALL_KEY).and_then(|k| k.get_value::<String, _>("InstallLocation")).ok().map(PathBuf::from)
+}
+
+/// Whether the game folder may be deleted whole: it still holds the game (a stale registry path can't wipe something
+/// else), and none of `keep` (the user's own folders and Windows') is it or inside it, as in a drive's root or Downloads
+fn wipeable(dir: &Path, keep: &[PathBuf]) -> bool {
+    let Ok(real) = dir.canonicalize() else { return false };
+    real.parent().is_some() && real.join(GAME_EXE).exists()
+        && !keep.iter().filter_map(|k| k.canonicalize().ok()).any(|k| k.starts_with(&real))
+}
+
+fn own_folders() -> Vec<PathBuf> {
+    use windows::Win32::UI::Shell::*;
+    [FOLDERID_Profile, FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_Pictures, FOLDERID_Music, FOLDERID_Videos,
+        FOLDERID_Windows, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_LocalAppData, FOLDERID_RoamingAppData]
+        .iter().map(shell::known_folder).filter(|p| !p.as_os_str().is_empty()).collect()
+}
+
+/// Deletes the game folder, the game's exe last: stopped halfway (a file in use), wipeable still knows it, so it can be retried
+fn wipe(dir: &Path) -> std::io::Result<()> {
+    for e in std::fs::read_dir(dir)? {
+        let e = e?;
+        if e.file_name().eq_ignore_ascii_case(GAME_EXE) { continue; }
+        let kind = e.file_type()?;
+        if kind.is_dir() { std::fs::remove_dir_all(e.path())?; }
+        else if kind.is_symlink() { std::fs::remove_dir(e.path()).or_else(|_| std::fs::remove_file(e.path()))?; }  // the link, not what it points to
+        else { std::fs::remove_file(e.path())?; }
+    }
+    remove(&dir.join(GAME_EXE))?;
+    std::fs::remove_dir(dir)
+}
+
+/// Uninstalled: main deletes the uninstaller itself once its window is closed
+static REMOVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 fn do_uninstall(wipe_game: bool) -> R<()> {
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-    if let Ok(game_dir) = hkcu.open_subkey(UNINSTALL_KEY).and_then(|k| k.get_value::<String, _>("InstallLocation")) {
-        let game_dir = PathBuf::from(game_dir);
+    if let Some(game_dir) = installed_dir() {
         let play = game_dir.join("PlayGTAVI.exe");
         for lnk in [desktop_lnk(), start_lnk()] {
             // leave shortcuts the user repointed
@@ -85,8 +123,7 @@ fn do_uninstall(wipe_game: bool) -> R<()> {
         for (name, _) in FILES { remove(&game_dir.join(name))?; }
         for name in LEGACY { remove(&game_dir.join(name))?; }
         let _ = std::fs::remove_dir(game_dir.join("mods"));  // only if empty
-        // only a folder that still holds the game, so a stale registry path can't wipe something else
-        if wipe_game && game_dir.join(GAME_EXE).exists() { std::fs::remove_dir_all(&game_dir)?; }
+        if wipe_game && wipeable(&game_dir, &own_folders()) { wipe(&game_dir)?; }
     }
     // PlayGTAVI.exe also copies the title mod into VODKA's own mods folder (VODKA 0.7.0+)
     if let Some(dir) = common::vodka_mods_dir() {
@@ -98,19 +135,23 @@ fn do_uninstall(wipe_game: bool) -> R<()> {
     let _ = std::fs::remove_dir_all(common::settings_dir());
     let _ = std::fs::remove_dir_all(common::old_settings_dir());
     let _ = hkcu.delete_subkey_all(UNINSTALL_KEY);
-    // Setup.exe can't delete itself while running: cmd removes it and its folder after we exit
+    REMOVED.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+/// Setup.exe can't delete itself while running: cmd removes it and its folder after we exit
+fn remove_uninstaller() {
     use std::os::windows::process::CommandExt;
-    std::process::Command::new("cmd.exe")
+    let cmd = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or("C:\\Windows".into())).join(r"System32\cmd.exe");
+    let _ = std::process::Command::new(cmd)
         .raw_arg(format!("/c timeout /t 2 /nobreak >nul & rd /s /q \"{}\"", uninstaller_dir().display()))
         .creation_flags(0x0800_0000)  // CREATE_NO_WINDOW
-        .spawn()?;
-    Ok(())
+        .spawn();
 }
 
 /// The game folder VODKA is set up with, or our last install's, if it still holds the game
 fn find_game_dir() -> Option<PathBuf> {
-    let prev = RegKey::predef(HKEY_CURRENT_USER).open_subkey(UNINSTALL_KEY).and_then(|k| k.get_value::<String, _>("InstallLocation")).ok();
-    common::vodka_setting("gameDir").into_iter().chain(prev).map(PathBuf::from).find(|d| d.join(GAME_EXE).exists())
+    common::vodka_setting("gameDir").map(PathBuf::from).into_iter().chain(installed_dir()).find(|d| d.join(GAME_EXE).exists())
 }
 
 /// The VODKA launcher from our settings, beside VODKA's vodka.exe, or at its default install path
@@ -179,7 +220,6 @@ fn main() {
         return;
     }
     let ui = SetupWindow::new().unwrap();
-    ui.on_drag({ let w = ui.as_weak(); move || common::start_drag(&w.unwrap()) });
     ui.on_resized({ let w = ui.as_weak(); move || common::round_corners_soon(&w.unwrap()) });
     ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
     ui.on_close_window({ let w = ui.as_weak(); move || { let _ = w.unwrap().hide(); } });
@@ -194,7 +234,8 @@ fn main() {
 
     // Window styles and corners, once Slint has made the native window
     let _ = ui.show();
-    let _glass = common::own_glass!(&ui);  // GlassLab's glass, for as long as the window
+    let glass = common::own_glass!(&ui);  // GlassLab's glass, for as long as the window, drawn as it's moved too
+    ui.on_drag(glass.dragger());
     let w = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(30), move || {
         let ui = w.unwrap();
@@ -209,6 +250,7 @@ fn main() {
         common::round_corners(h);
     });
     let _ = slint::run_event_loop();
+    if REMOVED.load(std::sync::atomic::Ordering::Relaxed) { remove_uninstaller(); }
 }
 
 fn finish(ui: &SetupWindow, heading: &str, icon: &str, msg: &str) {
@@ -220,8 +262,13 @@ fn finish(ui: &SetupWindow, heading: &str, icon: &str, msg: &str) {
     ui.set_msg(msg.into());
     ui.set_primary_text(t("setup.close").into());
     ui.set_secondary_visible(false);
+    // Once the click that brought us here is done: Slint aborts on a callback replaced while it runs
     let w = ui.as_weak();
-    ui.on_primary(move || { let _ = w.unwrap().hide(); });
+    slint::Timer::single_shot(Duration::ZERO, move || {
+        let ui = w.unwrap();
+        let w = ui.as_weak();
+        ui.on_primary(move || { let _ = w.unwrap().hide(); });
+    });
 }
 
 fn uninstall_page(ui: &SetupWindow) {
@@ -231,8 +278,11 @@ fn uninstall_page(ui: &SetupWindow) {
     ui.set_msg_icon("\u{E74D}".into());
     ui.set_msg(t("uninstall.body").into());
     ui.set_primary_text(t("uninstall.button").into());
-    ui.set_t_wipe(t("uninstall.wipe_game").into());
-    ui.set_t_wipe_warn(t("uninstall.wipe_game_warn").into());
+    // offered only for a folder that's safe to delete, and named
+    if let Some(dir) = installed_dir().filter(|d| wipeable(d, &own_folders())) {
+        ui.set_t_wipe(t("uninstall.wipe_game").into());
+        ui.set_t_wipe_warn(format!("{}\n{}", dir.display(), t("uninstall.wipe_game_warn")).into());
+    }
     let w = ui.as_weak();
     ui.on_primary(move || {
         let ui = w.unwrap();
@@ -425,5 +475,32 @@ mod shell {
                 Err(_) => PathBuf::new(),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wipes_only_a_game_folder() {
+        let top = std::env::temp_dir().join(format!("fvi-wipe-{}", std::process::id()));
+        let game = top.join("game");
+        std::fs::create_dir_all(game.join("data")).unwrap();
+        std::fs::write(game.join(r"data\a.bin"), "a").unwrap();
+        assert!(!wipeable(&game, &[]), "no game in it");
+        std::fs::write(game.join(GAME_EXE), "x").unwrap();
+        assert!(wipeable(&game, &[top.clone()]), "inside one of the user's folders is fine");
+        assert!(!wipeable(&game, &[game.clone()]), "one of the user's folders itself");
+        assert!(!wipeable(&game, &[game.join("data")]), "holds one of the user's folders");
+        // a file in use stops it, and it can be retried
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let _lock = std::fs::OpenOptions::new().read(true).share_mode(0).open(game.join(r"data\a.bin")).unwrap();
+            assert!(wipe(&game).is_err() && wipeable(&game, &[]));
+        }
+        wipe(&game).unwrap();
+        assert!(!game.exists() && top.exists());
+        std::fs::remove_dir_all(top).unwrap();
     }
 }

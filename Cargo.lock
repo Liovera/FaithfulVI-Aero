@@ -1735,11 +1735,12 @@ dependencies = [
 
 [[package]]
 name = "glass_lab"
-version = "0.1.0"
-source = "git+https://github.com/Liovera/GlassLab#0ac9b7c7ab600eeefd553a2437ffdb503ac4e6e6"
+version = "0.2.0"
+source = "git+https://github.com/Liovera/GlassLab#01c455a198bc6af9441a42282f33ae288b316a5c"
 dependencies = [
  "raw-window-handle",
  "slint",
+ "windows 0.62.2",
  "windows-sys 0.59.0",
 ]
 

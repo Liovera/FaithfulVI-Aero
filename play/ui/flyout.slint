@@ -21,6 +21,7 @@ export component Flyout inherits Window {
     in property <length> backdrop-y;
     in property <length> backdrop-width;
     in property <length> backdrop-height;
+    in property <length> bands;
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
@@ -34,7 +35,7 @@ export component Flyout inherits Window {
         key-pressed(e) => { if (e.text == Key.Escape) { root.dismiss(); return accept; } reject }
         AeroWindow {
             backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
             resized => { root.resized(); }
             caption: false;
             VerticalLayout {
@@ -77,6 +78,7 @@ export component Dialog inherits Window {
     in property <length> backdrop-y;
     in property <length> backdrop-width;
     in property <length> backdrop-height;
+    in property <length> bands;
 
     title: window-title;
     icon: @image-url("../../assets/vi_logo_128.png");
@@ -96,7 +98,7 @@ export component Dialog inherits Window {
         }
         AeroWindow {
             backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
             resized => { root.resized(); }
             title: window-title; icon: @image-url("../../assets/vi_logo_128.png"); t-close: t-close; minimizable: false;
             drag => { root.drag(); } close-window => { root.answer(root.no == "" ? 1 : -1); }

@@ -172,14 +172,14 @@ pub fn vodka_mods_dir() -> Option<PathBuf> {
 
 pub use glass_lab::{hwnd, no_native_caption, own_glass, round_corners, round_corners_soon};
 
-/// GlassLab's glass for a window whose .slint has backdrop, backdrop-x/-y/-width/-height (passed on to its
+/// GlassLab's glass for a window whose .slint has backdrop, backdrop-x/-y/-width/-height and bands (passed on to its
 /// AeroWindow or AeroFrame). Gives the timer that draws it: keep it as long as the window.
 #[macro_export]
 macro_rules! own_glass {
     ($ui:expr) => {
-        $crate::own_glass($ui, |u, img, [x, y, w, h]| {
+        $crate::own_glass($ui, |u, img, [x, y, w, h, bands]| {
             u.set_backdrop(img);
-            u.set_backdrop_x(x); u.set_backdrop_y(y); u.set_backdrop_width(w); u.set_backdrop_height(h);
+            u.set_backdrop_x(x); u.set_backdrop_y(y); u.set_backdrop_width(w); u.set_backdrop_height(h); u.set_bands(bands);
         })
     };
 }

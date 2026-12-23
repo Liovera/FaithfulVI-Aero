@@ -39,6 +39,7 @@ export component Splash inherits Window {
     in property <length> backdrop-y;
     in property <length> backdrop-width;
     in property <length> backdrop-height;
+    in property <length> bands;
 
     title: "Grand Theft Auto VI";
     icon: @image-url("../../assets/vi_logo_128.png");
@@ -50,7 +51,7 @@ export component Splash inherits Window {
     // GlassLab's frame and Figma glass in place of the dark background
     AeroFrame {
         backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
     }
     TouchArea {
         pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } }
@@ -89,6 +90,7 @@ export component Updater inherits Window {
     in property <length> backdrop-y;
     in property <length> backdrop-width;
     in property <length> backdrop-height;
+    in property <length> bands;
     callback close-clicked();
     callback minimize();
     callback drag();  // the background pressed: GlassLab moves the window, its glass drawn all the way
@@ -104,7 +106,7 @@ export component Updater inherits Window {
     // GlassLab's frame and Figma glass in place of the black
     AeroFrame {
         backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+        backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
     }
     TouchArea {
         pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.drag(); } }
